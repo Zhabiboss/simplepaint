@@ -1,0 +1,992 @@
+# depslib dependency file v1.0
+1794827669 source:z:\simplepaint\simplepaint\main.cpp
+	<iostream>
+	<fstream>
+	<string>
+	<vector>
+	<optional>
+	<algorithm>
+	<map>
+	<cmath>
+	<memory>
+	<SFML/Graphics.hpp>
+	<nlohmann/json.hpp>
+	"imgui/imgui.h"
+	"imgui/imgui-SFML.h"
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics.hpp
+	<SFML/Graphics/BlendMode.hpp>
+	<SFML/Graphics/CircleShape.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/ConvexShape.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/Font.hpp>
+	<SFML/Graphics/Glyph.hpp>
+	<SFML/Graphics/Image.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RectangleShape.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/RenderTarget.hpp>
+	<SFML/Graphics/RenderTexture.hpp>
+	<SFML/Graphics/RenderWindow.hpp>
+	<SFML/Graphics/Shader.hpp>
+	<SFML/Graphics/Shape.hpp>
+	<SFML/Graphics/Sprite.hpp>
+	<SFML/Graphics/StencilMode.hpp>
+	<SFML/Graphics/Text.hpp>
+	<SFML/Graphics/Texture.hpp>
+	<SFML/Graphics/Transform.hpp>
+	<SFML/Graphics/Transformable.hpp>
+	<SFML/Graphics/Vertex.hpp>
+	<SFML/Graphics/VertexArray.hpp>
+	<SFML/Graphics/VertexBuffer.hpp>
+	<SFML/Graphics/View.hpp>
+	<SFML/Window.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\blendmode.hpp
+	<SFML/Graphics/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\export.hpp
+	<SFML/Config.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\config.hpp
+	"TargetConditionals.h"
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\circleshape.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Shape.hpp>
+	<SFML/System/Vector2.hpp>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\shape.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/Transformable.hpp>
+	<SFML/Graphics/VertexArray.hpp>
+	<SFML/System/Vector2.hpp>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\color.hpp
+	<cstdint>
+	<SFML/Graphics/Color.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\color.inl
+	<SFML/Graphics/Color.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\drawable.hpp
+	<SFML/Graphics/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\primitivetype.hpp
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\rect.hpp
+	<SFML/System/Vector2.hpp>
+	<optional>
+	<SFML/Graphics/Rect.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\vector2.hpp
+	<SFML/System/Angle.hpp>
+	<type_traits>
+	<cassert>
+	<cmath>
+	<SFML/System/Vector2.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\angle.hpp
+	<SFML/System/Angle.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\angle.inl
+	<SFML/System/Angle.hpp>
+	<cassert>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\vector2.inl
+	<SFML/System/Vector2.hpp>
+	<cassert>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\rect.inl
+	<SFML/Graphics/Rect.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\renderstates.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/BlendMode.hpp>
+	<SFML/Graphics/CoordinateType.hpp>
+	<SFML/Graphics/StencilMode.hpp>
+	<SFML/Graphics/Transform.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\coordinatetype.hpp
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\stencilmode.hpp
+	<SFML/Graphics/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\transform.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/System/Vector2.hpp>
+	<array>
+	<SFML/Graphics/Transform.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\transform.inl
+	<SFML/Graphics/Transform.hpp>
+	<array>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\transformable.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Transform.hpp>
+	<SFML/System/Angle.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\vertexarray.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/Vertex.hpp>
+	<vector>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\vertex.hpp
+	<SFML/Graphics/Color.hpp>
+	<SFML/System/Vector2.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\convexshape.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Shape.hpp>
+	<vector>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\font.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Glyph.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/Texture.hpp>
+	<SFML/System/Vector2.hpp>
+	<filesystem>
+	<memory>
+	<string>
+	<string_view>
+	<unordered_map>
+	<vector>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\glyph.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Rect.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\texture.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/CoordinateType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Window/GlResource.hpp>
+	<SFML/System/Vector2.hpp>
+	<filesystem>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\glresource.hpp
+	<SFML/Window/Export.hpp>
+	<memory>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\export.hpp
+	<SFML/Config.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\image.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/System/Vector2.hpp>
+	<filesystem>
+	<optional>
+	<string_view>
+	<vector>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\rectangleshape.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Shape.hpp>
+	<SFML/System/Vector2.hpp>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\rendertarget.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/BlendMode.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/CoordinateType.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/StencilMode.hpp>
+	<SFML/Graphics/Vertex.hpp>
+	<SFML/Graphics/View.hpp>
+	<SFML/System/Vector2.hpp>
+	<array>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\view.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/Transform.hpp>
+	<SFML/System/Angle.hpp>
+	<SFML/System/Vector2.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\rendertexture.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/RenderTarget.hpp>
+	<SFML/Graphics/Texture.hpp>
+	<SFML/Window/ContextSettings.hpp>
+	<SFML/System/Vector2.hpp>
+	<memory>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\contextsettings.hpp
+	<SFML/Config.hpp>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\renderwindow.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/RenderTarget.hpp>
+	<SFML/Window/ContextSettings.hpp>
+	<SFML/Window/VideoMode.hpp>
+	<SFML/Window/Window.hpp>
+	<SFML/Window/WindowEnums.hpp>
+	<SFML/Window/WindowHandle.hpp>
+	<SFML/System/Vector2.hpp>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\videomode.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/Vector2.hpp>
+	<vector>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\window.hpp
+	<SFML/Window/ContextSettings.hpp>
+	<SFML/Window/GlResource.hpp>
+	<SFML/Window/WindowBase.hpp>
+	<SFML/Window/WindowEnums.hpp>
+	<SFML/Window/WindowHandle.hpp>
+	<SFML/System/Clock.hpp>
+	<SFML/System/Time.hpp>
+	<memory>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\windowbase.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/Window/Vulkan.hpp>
+	<SFML/Window/WindowEnums.hpp>
+	<SFML/Window/WindowHandle.hpp>
+	<SFML/System/Time.hpp>
+	<SFML/System/Vector2.hpp>
+	<memory>
+	<optional>
+	<cstdint>
+	<SFML/Window/WindowBase.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\vulkan.hpp
+	<SFML/Window/Export.hpp>
+	<vector>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\windowenums.hpp
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\windowhandle.hpp
+	<SFML/Config.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\time.hpp
+	<chrono>
+	<cstdint>
+	<SFML/System/Time.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\time.inl
+	<SFML/System/Time.hpp>
+	<ratio>
+	<cassert>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\windowbase.inl
+	<SFML/Window/Event.hpp>
+	<SFML/Window/WindowBase.hpp>
+	<type_traits>
+	<utility>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\event.hpp
+	<SFML/Window/Joystick.hpp>
+	<SFML/Window/Keyboard.hpp>
+	<SFML/Window/Mouse.hpp>
+	<SFML/Window/Sensor.hpp>
+	<SFML/System/Vector2.hpp>
+	<type_traits>
+	<variant>
+	<SFML/Window/Event.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\joystick.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/String.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\string.hpp
+	<SFML/System/Export.hpp>
+	<SFML/System/Utf.hpp>
+	<locale>
+	<optional>
+	<string>
+	<string_view>
+	<cstddef>
+	<cstdint>
+	<SFML/System/String.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\export.hpp
+	<SFML/Config.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\utf.hpp
+	<SFML/Config.hpp>
+	<array>
+	<locale>
+	<optional>
+	<cstdint>
+	<cstdlib>
+	<SFML/System/Utf.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\utf.inl
+	<SFML/System/Err.hpp>
+	<SFML/System/Utf.hpp>
+	<iterator>
+	<ostream>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\err.hpp
+	<SFML/System/Export.hpp>
+	<iosfwd>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\string.inl
+	<SFML/System/String.hpp>
+	<iterator>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\keyboard.hpp
+	<SFML/Window/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\mouse.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/Vector2.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\sensor.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/Vector3.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\vector3.hpp
+	<type_traits>
+	<cassert>
+	<cmath>
+	<SFML/System/Vector3.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\vector3.inl
+	<SFML/System/Vector3.hpp>
+	<cassert>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\event.inl
+	<SFML/Window/Event.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\clock.hpp
+	<SFML/System/Export.hpp>
+	<chrono>
+	<ratio>
+	<type_traits>
+	<SFML/System/SuspendAwareClock.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\suspendawareclock.hpp
+	<SFML/System/Export.hpp>
+	<chrono>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\shader.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Glsl.hpp>
+	<SFML/Window/GlResource.hpp>
+	<filesystem>
+	<string>
+	<string_view>
+	<unordered_map>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\glsl.hpp
+	<SFML/System/Vector2.hpp>
+	<SFML/System/Vector3.hpp>
+	<cstddef>
+	<SFML/Graphics/Glsl.inl>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\glsl.inl
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/Glsl.hpp>
+	<array>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\sprite.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/Transformable.hpp>
+	<SFML/Graphics/Vertex.hpp>
+	<array>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\text.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/Glyph.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Graphics/Transformable.hpp>
+	<SFML/Graphics/VertexArray.hpp>
+	<SFML/System/String.hpp>
+	<SFML/System/Vector2.hpp>
+	<functional>
+	<memory>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics\vertexbuffer.hpp
+	<SFML/Graphics/Export.hpp>
+	<SFML/Graphics/Drawable.hpp>
+	<SFML/Graphics/PrimitiveType.hpp>
+	<SFML/Graphics/RenderStates.hpp>
+	<SFML/Window/GlResource.hpp>
+	<cstddef>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window.hpp
+	<SFML/Window/Clipboard.hpp>
+	<SFML/Window/Context.hpp>
+	<SFML/Window/ContextSettings.hpp>
+	<SFML/Window/Cursor.hpp>
+	<SFML/Window/Event.hpp>
+	<SFML/Window/Joystick.hpp>
+	<SFML/Window/Keyboard.hpp>
+	<SFML/Window/Mouse.hpp>
+	<SFML/Window/Sensor.hpp>
+	<SFML/Window/Touch.hpp>
+	<SFML/Window/VideoMode.hpp>
+	<SFML/Window/Window.hpp>
+	<SFML/Window/WindowEnums.hpp>
+	<SFML/Window/WindowHandle.hpp>
+	<SFML/System.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\clipboard.hpp
+	<SFML/Window/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\context.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/Window/GlResource.hpp>
+	<SFML/System/Vector2.hpp>
+	<memory>
+	<string_view>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\cursor.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/Vector2.hpp>
+	<memory>
+	<optional>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\window\touch.hpp
+	<SFML/Window/Export.hpp>
+	<SFML/System/Vector2.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system.hpp
+	<SFML/Config.hpp>
+	<SFML/System/Angle.hpp>
+	<SFML/System/Clock.hpp>
+	<SFML/System/Err.hpp>
+	<SFML/System/Exception.hpp>
+	<SFML/System/FileInputStream.hpp>
+	<SFML/System/InputStream.hpp>
+	<SFML/System/MemoryInputStream.hpp>
+	<SFML/System/Sleep.hpp>
+	<SFML/System/String.hpp>
+	<SFML/System/Time.hpp>
+	<SFML/System/TimeoutWithPredicate.hpp>
+	<SFML/System/Utf.hpp>
+	<SFML/System/Vector2.hpp>
+	<SFML/System/Vector3.hpp>
+	<SFML/System/Version.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\exception.hpp
+	<SFML/System/Export.hpp>
+	<stdexcept>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\fileinputstream.hpp
+	<SFML/Config.hpp>
+	<SFML/System/Export.hpp>
+	<SFML/System/InputStream.hpp>
+	<filesystem>
+	<memory>
+	<cstdint>
+	<cstdio>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\inputstream.hpp
+	<SFML/Config.hpp>
+	<SFML/System/Export.hpp>
+	<optional>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\memoryinputstream.hpp
+	<SFML/Config.hpp>
+	<SFML/System/Export.hpp>
+	<SFML/System/InputStream.hpp>
+	<cstddef>
+	<cstdint>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\sleep.hpp
+	<SFML/System/Export.hpp>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\timeoutwithpredicate.hpp
+	<SFML/System/Export.hpp>
+	<SFML/System/Time.hpp>
+	<functional>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\version.hpp
+	<SFML/System/Export.hpp>
+	<string_view>
+	<cstdint>
+
+1794312579 z:\simplepaint\simplepaint\include\nlohmann\json.hpp
+	<algorithm>
+	<array>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<functional>
+	<initializer_list>
+	<iosfwd>
+	<iterator>
+	<limits>
+	<map>
+	<memory>
+	<set>
+	<stdexcept>
+	<string>
+	<type_traits>
+	<unordered_map>
+	<utility>
+	<vector>
+	<utility>
+	<algorithm>
+	<array>
+	<cstddef>
+	<forward_list>
+	<iterator>
+	<map>
+	<string>
+	<tuple>
+	<type_traits>
+	<unordered_map>
+	<utility>
+	<valarray>
+	<vector>
+	<cstddef>
+	<exception>
+	<numeric>
+	<stdexcept>
+	<string>
+	<vector>
+	<array>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<limits>
+	<string>
+	<utility>
+	<stdint.h>
+	<stdint.h>
+	<version>
+	<cstdlib>
+	<cassert>
+	<compare>
+	<cstddef>
+	<utility>
+	<cstddef>
+	<cstddef>
+	<type_traits>
+	<utility>
+	<algorithm>
+	<limits>
+	<map>
+	<string>
+	<tuple>
+	<type_traits>
+	<unordered_map>
+	<utility>
+	<vector>
+	<cstddef>
+	<iterator>
+	<optional>
+	<type_traits>
+	<cstdint>
+	<map>
+	<string>
+	<vector>
+	<cstring>
+	<string>
+	<utility>
+	<experimental/filesystem>
+	<filesystem>
+	<optional>
+	<string_view>
+	<optional>
+	<iterator>
+	<memory>
+	<string>
+	<tuple>
+	<type_traits>
+	<utility>
+	<valarray>
+	<vector>
+	<cstddef>
+	<iterator>
+	<tuple>
+	<utility>
+	<ranges>
+	<array>
+	<cstddef>
+	<cstdint>
+	<string>
+	<cstdint>
+	<tuple>
+	<utility>
+	<cstdint>
+	<cstddef>
+	<functional>
+	<vector>
+	<cstddef>
+	<array>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<iterator>
+	<limits>
+	<string>
+	<utility>
+	<vector>
+	<bit>
+	<cstdint>
+	<cstring>
+	<intrin0.h>
+	<cstdlib>
+	<intrin.h>
+	<bit>
+	<algorithm>
+	<array>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<iterator>
+	<limits>
+	<memory>
+	<streambuf>
+	<string>
+	<type_traits>
+	<utility>
+	<vector>
+	<cstdio>
+	<istream>
+	<algorithm>
+	<array>
+	<cstddef>
+	<functional>
+	<limits>
+	<memory>
+	<new>
+	<string>
+	<type_traits>
+	<utility>
+	<vector>
+	<array>
+	<cstddef>
+	<cstdint>
+	<cstdio>
+	<cstring>
+	<initializer_list>
+	<limits>
+	<string>
+	<utility>
+	<vector>
+	<algorithm>
+	<array>
+	<cfloat>
+	<clocale>
+	<cstddef>
+	<cstdint>
+	<cstdlib>
+	<limits>
+	<string>
+	<type_traits>
+	<utility>
+	<array>
+	<cstdint>
+	<charconv>
+	<system_error>
+	<array>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<array>
+	<atomic>
+	<cstddef>
+	<cstdint>
+	<arm_neon.h>
+	<emmintrin.h>
+	<tmmintrin.h>
+	<cpuid.h>
+	<tmmintrin.h>
+	<intrin.h>
+	<tmmintrin.h>
+	<simdutf.h>
+	<type_traits>
+	<cstddef>
+	<utility>
+	<string>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<limits>
+	<string>
+	<type_traits>
+	<utility>
+	<vector>
+	<cmath>
+	<cstdint>
+	<functional>
+	<string>
+	<utility>
+	<vector>
+	<cstddef>
+	<limits>
+	<iterator>
+	<type_traits>
+	<cstddef>
+	<iterator>
+	<utility>
+	<algorithm>
+	<array>
+	<cctype>
+	<cerrno>
+	<cstddef>
+	<cstdint>
+	<cstdlib>
+	<cstring>
+	<functional>
+	<iosfwd>
+	<iterator>
+	<limits>
+	<string>
+	<utility>
+	<vector>
+	<initializer_list>
+	<utility>
+	<algorithm>
+	<array>
+	<cmath>
+	<cstdint>
+	<cstring>
+	<limits>
+	<string>
+	<type_traits>
+	<utility>
+	<vector>
+	<algorithm>
+	<array>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<memory>
+	<string>
+	<type_traits>
+	<utility>
+	<vector>
+	<ios>
+	<ostream>
+	<algorithm>
+	<array>
+	<clocale>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<cstdio>
+	<cstring>
+	<iterator>
+	<limits>
+	<string>
+	<type_traits>
+	<vector>
+	<array>
+	<cmath>
+	<cstddef>
+	<cstdint>
+	<cstring>
+	<limits>
+	<type_traits>
+	<emmintrin.h>
+	<arm_neon.h>
+	<array>
+	<cstddef>
+	<cstdint>
+	<algorithm>
+	<functional>
+	<initializer_list>
+	<iterator>
+	<memory>
+	<new>
+	<stdexcept>
+	<tuple>
+	<type_traits>
+	<utility>
+	<vector>
+	<any>
+	<string_view>
+	<format>
+	<cstddef>
+	<string>
+
+1794573169 z:\simplepaint\simplepaint\include\imgui\imgui.h
+	"imconfig.h"
+	<float.h>
+	<stdarg.h>
+	<stddef.h>
+	<string.h>
+	<assert.h>
+	"imgui_user.h"
+
+1794572138 z:\simplepaint\simplepaint\include\imgui\imconfig.h
+	"imconfig-SFML.h"
+
+1735930392 z:\simplepaint\simplepaint\include\imgui\imconfig-sfml.h
+	<SFML/Graphics/Color.hpp>
+	<SFML/System/Vector2.hpp>
+	<cstdint>
+	"imgui-SFML_export.h"
+
+1735930392 z:\simplepaint\simplepaint\include\imgui\imgui-sfml_export.h
+
+1735930392 z:\simplepaint\simplepaint\include\imgui\imgui-sfml.h
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/Rect.hpp>
+	<SFML/System/Time.hpp>
+	<SFML/System/Vector2.hpp>
+	<SFML/Window/Joystick.hpp>
+	<optional>
+	"imgui-SFML_export.h"
+
+1794573169 source:z:\simplepaint\simplepaint\include\imgui\imgui.cpp
+	"imgui.h"
+	"imgui_internal.h"
+	<stdio.h>
+	<stdint.h>
+	<Windows.h>
+	<windows.h>
+	<TargetConditionals.h>
+	"stb_sprintf.h"
+	<Carbon/Carbon.h>
+	<shellapi.h>
+	<sys/wait.h>
+	<unistd.h>
+	<imm.h>
+	"imgui_user.inl"
+
+1794573169 z:\simplepaint\simplepaint\include\imgui\imgui_internal.h
+	"imgui.h"
+	<stdio.h>
+	<stdlib.h>
+	<math.h>
+	<limits.h>
+	<immintrin.h>
+	<nmmintrin.h>
+
+1794573169 source:z:\simplepaint\simplepaint\include\imgui\imgui_draw.cpp
+	"imgui.h"
+	"imgui_internal.h"
+	"misc/freetype/imgui_freetype.h"
+	<stdio.h>
+	"imstb_rectpack.h"
+	"imstb_truetype.h"
+
+1794573169 z:\simplepaint\simplepaint\include\imgui\imstb_rectpack.h
+	<stdlib.h>
+	<assert.h>
+
+1794573169 z:\simplepaint\simplepaint\include\imgui\imstb_truetype.h
+	"stb_truetype.h"
+	<stdio.h>
+	"stb_truetype.h"
+	<math.h>
+	<math.h>
+	<math.h>
+	<math.h>
+	<math.h>
+	<stdlib.h>
+	<assert.h>
+	<string.h>
+	<string.h>
+
+1794573169 source:z:\simplepaint\simplepaint\include\imgui\imgui_tables.cpp
+	"imgui.h"
+	"imgui_internal.h"
+	<stdint.h>
+
+1794573169 source:z:\simplepaint\simplepaint\include\imgui\imgui_widgets.cpp
+	"imgui.h"
+	"imgui_internal.h"
+	<stdint.h>
+	"imstb_textedit.h"
+	"imstb_textedit.h"
+
+1794573169 z:\simplepaint\simplepaint\include\imgui\imstb_textedit.h
+	<string.h>
+
+1794573012 source:z:\simplepaint\simplepaint\include\imgui\imgui-sfml.cpp
+	"imgui-SFML.h"
+	<imgui/imgui.h>
+	<SFML/Config.hpp>
+	<SFML/Graphics/Color.hpp>
+	<SFML/Graphics/RenderTarget.hpp>
+	<SFML/Graphics/RenderTexture.hpp>
+	<SFML/Graphics/RenderWindow.hpp>
+	<SFML/Graphics/Sprite.hpp>
+	<SFML/Graphics/Texture.hpp>
+	<SFML/OpenGL.hpp>
+	<SFML/Window/Clipboard.hpp>
+	<SFML/Window/Cursor.hpp>
+	<SFML/Window/Event.hpp>
+	<SFML/Window/Touch.hpp>
+	<SFML/Window/Window.hpp>
+	<cassert>
+	<cmath>
+	<cstring>
+	<algorithm>
+	<memory>
+	<vector>
+	<SFML/System/NativeActivity.hpp>
+	<android/native_activity.h>
+	<jni.h>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\opengl.hpp
+	<SFML/Config.hpp>
+	<windows.h>
+	<GL/gl.h>
+	<GLES/gl.h>
+	<GLES/glext.h>
+	<GL/gl.h>
+	<OpenGL/gl.h>
+	<OpenGLES/ES1/gl.h>
+	<OpenGLES/ES1/glext.h>
+	<GLES/gl.h>
+	<GLES/glext.h>
+	<GLES2/gl2ext.h>
+	<GLES2/gl2platform.h>
+
+1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\nativeactivity.hpp
+	<SFML/System/Export.hpp>
+

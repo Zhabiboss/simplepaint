@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <map>
 #include <cmath>
+#include <memory>
 
 #include <SFML/Graphics.hpp>
 #include <nlohmann/json.hpp>
@@ -15,88 +16,149 @@
 
 using json = nlohmann::json;
 
-void blendPixel(sf::Image& image, sf::Vector2u pos, sf::Color src) {
-    if (src.a == 255) { image.setPixel(pos, src); return; }
-    sf::Color dst = image.getPixel(pos);
+sf::Color blendOver(sf::Color dst, sf::Color src) {
+    if (src.a == 255) return src;
     float sa = src.a / 255.f;
     float da = dst.a / 255.f;
     float outA = sa + da * (1 - sa);
-    if (outA <= 0) { image.setPixel(pos, sf::Color::Transparent); return; }
+    if (outA <= 0) return sf::Color::Transparent;
     auto mix = [&](std::uint8_t s, std::uint8_t d) {
         return static_cast<std::uint8_t>(std::round((s * sa + d * da * (1 - sa)) / outA));
     };
-    image.setPixel(pos, sf::Color(mix(src.r, dst.r), mix(src.g, dst.g), mix(src.b, dst.b),
-                                  static_cast<std::uint8_t>(std::round(outA * 255))));
+    return sf::Color(mix(src.r, dst.r), mix(src.g, dst.g), mix(src.b, dst.b),
+                     static_cast<std::uint8_t>(std::round(outA * 255)));
 }
 
-void applyCoverage(sf::Image& image, int px, int py, float coverage, sf::Color color,
-                   bool erase, std::vector<std::uint8_t>& covered) {
+float brushProfile(float d, float radius, float hardness) {
+    float fade = std::max(1.f, radius * (1 - hardness));
+    return std::clamp((radius + 0.5f - d) / fade, 0.f, 1.f);
+}
+
+float dabSpacing(float radius) {
+    return std::max(1.f, radius * 0.5f);
+}
+
+struct BrushTable {
+    float radius = 0, hardness = 0, flow = 0;
+    float outer = 0;
+    float step = 0;
+    int size = 0;
+    std::vector<float> table;
+
+    float dabDensity(float d) const {
+        float c = flow * brushProfile(d, radius, hardness);
+        return -std::log(1 - std::min(c, 0.9999f));
+    }
+
+    void build(float radius_, float hardness_, float flow_) {
+        radius = radius_; hardness = hardness_; flow = flow_;
+        outer = radius + 0.5f;
+        step = std::min(0.25f, outer / 32);
+        size = static_cast<int>(std::ceil(outer / step)) + 2;
+        table.assign(static_cast<size_t>(size) * size, 0.f);
+        for (int hi = 0; hi < size; hi++) {
+            float h = hi * step;
+            float previous = dabDensity(h);
+            for (int ti = 1; ti < size; ti++) {
+                float t = ti * step;
+                float current = dabDensity(std::sqrt(h * h + t * t));
+                table[static_cast<size_t>(hi) * size + ti] = table[static_cast<size_t>(hi) * size + ti - 1] + 0.5f * step * (previous + current);
+                previous = current;
+            }
+        }
+    }
+
+    float integral(float h, float t) const {
+        if (h >= outer) return 0;
+        float sign = t < 0 ? -1.f : 1.f;
+        float fh = h / step, ft = std::min(std::abs(t), outer) / step;
+        int h0 = std::min(static_cast<int>(fh), size - 2), t0 = std::min(static_cast<int>(ft), size - 2);
+        float wh = std::min(fh - h0, 1.f), wt = std::min(ft - t0, 1.f);
+        const float* row0 = &table[static_cast<size_t>(h0) * size];
+        const float* row1 = row0 + size;
+        float a = row0[t0] + (row0[t0 + 1] - row0[t0]) * wt;
+        float b = row1[t0] + (row1[t0 + 1] - row1[t0]) * wt;
+        return sign * (a + (b - a) * wh);
+    }
+};
+
+const BrushTable& brushTable(float radius, float hardness, float flow) {
+    static std::vector<std::unique_ptr<BrushTable>> cache;
+    for (const auto& t : cache)
+        if (t->radius == radius && t->hardness == hardness && t->flow == flow) return *t;
+    if (cache.size() >= 16) cache.erase(cache.begin());
+    cache.push_back(std::make_unique<BrushTable>());
+    cache.back()->build(radius, hardness, flow);
+    return *cache.back();
+}
+
+void addDensity(sf::Image& image, const sf::Image& base, int px, int py, float add,
+                sf::Color color, bool erase, std::vector<float>& density) {
     int imgWidth = static_cast<int>(image.getSize().x);
-    std::uint8_t& done = covered[static_cast<size_t>(py) * imgWidth + px];
-    std::uint8_t target = static_cast<std::uint8_t>(std::round(coverage * 255));
-    if (target <= done) return;
-    float before = done / 255.f;
-    float after = target / 255.f;
-    done = target;
+    float& total = density[static_cast<size_t>(py) * imgWidth + px];
+    float before = total;
+    total += add;
+    float coverage = 1 - std::exp(-total);
+    if (std::round((1 - std::exp(-before)) * 255) == std::round(coverage * 255)) return;
 
     sf::Vector2u pos(static_cast<unsigned>(px), static_cast<unsigned>(py));
+    sf::Color under = base.getPixel(pos);
     if (erase) {
-        sf::Color dst = image.getPixel(pos);
-        float keep = (1 - after) / (1 - before);
-        dst.a = static_cast<std::uint8_t>(std::round(dst.a * keep));
-        image.setPixel(pos, dst);
+        under.a = static_cast<std::uint8_t>(std::round(under.a * (1 - coverage)));
+        image.setPixel(pos, under);
     } else {
-        float colorAlpha = color.a / 255.f;
-        float a1 = before * colorAlpha;
-        float a2 = after * colorAlpha;
-        if (a1 >= 1) return;
-        float extra = (a2 - a1) / (1 - a1);
-        blendPixel(image, pos, sf::Color(color.r, color.g, color.b,
-                                         static_cast<std::uint8_t>(std::round(extra * 255))));
+        std::uint8_t alpha = static_cast<std::uint8_t>(std::round(coverage * color.a));
+        image.setPixel(pos, blendOver(under, sf::Color(color.r, color.g, color.b, alpha)));
     }
 }
 
-void drawSegment(sf::Image& image, sf::Vector2f a, float ra, sf::Vector2f b, float rb,
-                 sf::Color color, bool erase, std::vector<std::uint8_t>& covered) {
+struct PixelBox { int left, top, right, bottom; };
+PixelBox brushBox(const sf::Image& image, sf::Vector2f a, sf::Vector2f b, float outer) {
+    int w = static_cast<int>(image.getSize().x), h = static_cast<int>(image.getSize().y);
+    return { std::max(0, static_cast<int>(std::floor(std::min(a.x, b.x) - outer))),
+             std::max(0, static_cast<int>(std::floor(std::min(a.y, b.y) - outer))),
+             std::min(w - 1, static_cast<int>(std::ceil(std::max(a.x, b.x) + outer))),
+             std::min(h - 1, static_cast<int>(std::ceil(std::max(a.y, b.y) + outer))) };
+}
+
+void drawDab(sf::Image& image, const sf::Image& base, const BrushTable& brush, sf::Vector2f c,
+             sf::Color color, bool erase, std::vector<float>& density) {
+    PixelBox box = brushBox(image, c, c, brush.outer);
+    for (int py = box.top; py <= box.bottom; ++py)
+        for (int px = box.left; px <= box.right; ++px) {
+            float d = (sf::Vector2f(px + 0.5f, py + 0.5f) - c).length();
+            if (d >= brush.outer) continue;
+            float add = brush.dabDensity(d);
+            if (add > 0) addDensity(image, base, px, py, add, color, erase, density);
+        }
+}
+
+void drawSegment(sf::Image& image, const sf::Image& base, const BrushTable& brush, float spacing,
+                 sf::Vector2f a, sf::Vector2f b, sf::Color color, bool erase, std::vector<float>& density) {
     float length = (b - a).length();
-    float maxPiece = std::max(8.f, 4 * std::max(ra, rb));
+    if (length <= 0) return;
+    float maxPiece = std::max(8.f, 4 * brush.outer);
     if (length > maxPiece) {
         int pieces = static_cast<int>(std::ceil(length / maxPiece));
-        for (int i = 0; i < pieces; i++) {
-            float t0 = static_cast<float>(i) / pieces, t1 = static_cast<float>(i + 1) / pieces;
-            drawSegment(image, a + (b - a) * t0, ra + (rb - ra) * t0,
-                               a + (b - a) * t1, ra + (rb - ra) * t1, color, erase, covered);
-        }
+        for (int i = 0; i < pieces; i++)
+            drawSegment(image, base, brush, spacing, a + (b - a) * (static_cast<float>(i) / pieces),
+                        a + (b - a) * (static_cast<float>(i + 1) / pieces), color, erase, density);
         return;
     }
-    if (ra <= 0 && rb <= 0) return;
 
     int imgWidth = static_cast<int>(image.getSize().x);
-    int imgHeight = static_cast<int>(image.getSize().y);
-    float rMax = std::max(ra, rb);
-    int left = std::max(0, static_cast<int>(std::floor(std::min(a.x, b.x) - rMax - 1)));
-    int right = std::min(imgWidth - 1, static_cast<int>(std::ceil(std::max(a.x, b.x) + rMax + 1)));
-    int top = std::max(0, static_cast<int>(std::floor(std::min(a.y, b.y) - rMax - 1)));
-    int bottom = std::min(imgHeight - 1, static_cast<int>(std::ceil(std::max(a.y, b.y) + rMax + 1)));
-
-    sf::Vector2f ab = b - a;
-    float abLength2 = ab.x * ab.x + ab.y * ab.y;
-
-    for (int py = top; py <= bottom; ++py) {
-        for (int px = left; px <= right; ++px) {
-            if (covered[static_cast<size_t>(py) * imgWidth + px] == 255) continue;
-            sf::Vector2f p(px + 0.5f, py + 0.5f);
-            float t = abLength2 > 0 ? std::clamp(((p - a).x * ab.x + (p - a).y * ab.y) / abLength2, 0.f, 1.f) : 0.f;
-            sf::Vector2f d = p - (a + ab * t);
-            float radius = ra + (rb - ra) * t;
-            float d2 = d.x * d.x + d.y * d.y;
-            if (d2 >= (radius + 0.5f) * (radius + 0.5f)) continue;
-            float inner = radius - 0.5f;
-            float coverage = (inner > 0 && d2 <= inner * inner) ? 1.f
-                           : std::clamp(radius + 0.5f - std::sqrt(d2), 0.f, 1.f);
-            if (coverage > 0) applyCoverage(image, px, py, coverage, color, erase, covered);
+    sf::Vector2f dir = (b - a) / length;
+    PixelBox box = brushBox(image, a, b, brush.outer);
+    for (int py = box.top; py <= box.bottom; ++py)
+        for (int px = box.left; px <= box.right; ++px) {
+            if (density[static_cast<size_t>(py) * imgWidth + px] > 12) continue;
+            sf::Vector2f rel = sf::Vector2f(px + 0.5f, py + 0.5f) - a;
+            float along = rel.x * dir.x + rel.y * dir.y;
+            float h = std::abs(rel.x * dir.y - rel.y * dir.x);
+            if (h >= brush.outer) continue;
+            float add = (brush.integral(h, length - along) - brush.integral(h, -along)) / spacing;
+            if (add > 0) addDensity(image, base, px, py, add, color, erase, density);
         }
-    }
 }
 
 class Stroke {
@@ -108,6 +170,8 @@ public:
     float baseThickness;
     int layer;
     int id;
+    float hardness = 1.f;
+    float flow = 1.f;
 
     Stroke(bool isEraser_, sf::Color color_, float baseThickness_, int id_, int layer_ = 0) {
         isEraser = isEraser_;
@@ -122,13 +186,20 @@ public:
         thickness.push_back(baseThickness * pressure);
     }
 
-    void renderPiece(sf::Image& image, size_t i, std::vector<std::uint8_t>& covered) const {
-        size_t from = i == 0 ? 0 : i - 1;
-        drawSegment(image, points[from], thickness[from], points[i], thickness[i], color, isEraser, covered);
+    void renderPiece(sf::Image& image, const sf::Image& base, size_t i, std::vector<float>& density) const {
+        if (i == 0) {
+            //drawDab(image, base, brushTable(thickness[0], hardness, flow), points[0], color, isEraser, density);
+            return;
+        }
+        float radius = 0.5f * (thickness[i - 1] + thickness[i]);
+        drawSegment(image, base, brushTable(radius, hardness, flow), dabSpacing(radius),
+                    points[i - 1], points[i], color, isEraser, density);
     }
 
-    void render(sf::Image& image, std::vector<std::uint8_t>& covered) const {
-        for (size_t i = 0; i < points.size(); i++) renderPiece(image, i, covered);
+    void render(sf::Image& image, std::vector<float>& density) const {
+        std::fill(density.begin(), density.end(), 0.f);
+        const sf::Image base = image;
+        for (size_t i = 0; i < points.size(); i++) renderPiece(image, base, i, density);
     }
 };
 
@@ -138,7 +209,11 @@ struct State {
     std::vector<int> layerOrder;
 };
 
-struct Layer { sf::Image baked; sf::Image live; };
+struct Layer {
+    sf::Image baked;
+    sf::Image live;
+    sf::Texture texture;
+};
 
 struct UndoPatch {
     sf::Vector2u position;
@@ -166,7 +241,7 @@ public:
     sf::Color selectedColor = sf::Color::Black;
     Stroke currentStroke = Stroke(false, selectedColor, selectedThickness, 0, selectedLayer);
     bool isSorted = false;
-    std::vector<std::uint8_t> strokeMask;
+    std::vector<float> strokeMask;
 
     float angle = 0;
     float scale = 1;
@@ -183,7 +258,7 @@ public:
         bgColor = bgColor_;
         x = x_;
         y = y_;
-        strokeMask.assign(static_cast<size_t>(width) * height, 0);
+        strokeMask.assign(static_cast<size_t>(width) * height, 0.f);
         getLayer(0);
         saveStates.push_back({0, bgColor, layerOrder});
         if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
@@ -197,6 +272,8 @@ public:
             it = layers.emplace(layer, Layer{}).first;
             it->second.baked.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}, sf::Color::Transparent);
             it->second.live.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}, sf::Color::Transparent);
+            if (!it->second.texture.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
+                std::cerr << "Failed to create layer texture." << std::endl;
             layerOrder.push_back(layer);
         }
         return it->second;
@@ -227,7 +304,7 @@ public:
     void beginStroke(sf::Vector2f position) {
         strokeCount++;
         currentStroke.id = strokeCount;
-        std::fill(strokeMask.begin(), strokeMask.end(), 0);
+        std::fill(strokeMask.begin(), strokeMask.end(), 0.f);
         strokeStartImage = getLayer(currentStroke.layer).live;
         isPainting = true;
         lastMouse = position;
@@ -244,7 +321,8 @@ public:
 
     void paintTo(sf::Vector2f position) {
         currentStroke.addPoint(position);
-        currentStroke.renderPiece(getLayer(currentStroke.layer).live, currentStroke.points.size() - 1, strokeMask);
+        currentStroke.renderPiece(getLayer(currentStroke.layer).live, strokeStartImage,
+                                  currentStroke.points.size() - 1, strokeMask);
     }
 
     void endStroke() {
@@ -342,7 +420,6 @@ public:
         while (saveStates.size() > maxUndo + 1 && currentState > 0) {
             size_t added = saveStates[1].strokeCount - saveStates[0].strokeCount;
             if (added == 1) {
-                std::fill(strokeMask.begin(), strokeMask.end(), 0);
                 strokes[0].render(getLayer(strokes[0].layer).baked, strokeMask);
                 strokes.erase(strokes.begin());
                 patches.erase(patches.begin());
@@ -396,7 +473,6 @@ public:
         size_t before = saveStates[currentState].strokeCount;
         if (saveStates[currentState + 1].strokeCount > before) {
             const Stroke& stroke = strokes[before];
-            std::fill(strokeMask.begin(), strokeMask.end(), 0);
             stroke.render(getLayer(stroke.layer).live, strokeMask);
         }
         currentState++;
@@ -433,11 +509,9 @@ public:
             layer.live = layer.baked;
         }
         for (const Stroke& stroke : sortedStrokes) {
-            std::fill(strokeMask.begin(), strokeMask.end(), 0);
             stroke.render(getLayer(stroke.layer).live, strokeMask);
         }
         if (isPainting) {
-            std::fill(strokeMask.begin(), strokeMask.end(), 0);
             currentStroke.render(getLayer(currentStroke.layer).live, strokeMask);
         }
     }
@@ -451,13 +525,9 @@ public:
         composite.draw(background);
 
         for (int id : layerOrder) {
-            const Layer& layer = layers.at(id);
-            sf::Texture texture;
-            if (!texture.loadFromImage(layer.live)) {
-                std::cout << "Failed to convert layer " << id << " to texture." << std::endl;
-                return 2;
-            }
-            sf::Sprite sprite(texture);
+            Layer& layer = layers.at(id);
+            layer.texture.update(layer.live);
+            sf::Sprite sprite(layer.texture);
             composite.draw(sprite);
         }
         composite.display();
@@ -597,12 +667,14 @@ int main()
         if (ImGui::ColorPicker4("Color", col)) canvas.changeColor(sf::Color(col[0] * 255, col[1] * 255, col[2] * 255, col[3] * 255));
         bool eraser = canvas.currentStroke.isEraser;
         if (ImGui::Checkbox("Eraser", &eraser)) canvas.currentStroke.isEraser = eraser;
-        ImGui::SliderFloat("Stroke smoothing", &canvas.smoothing, 0.f, 0.9f);
+        ImGui::SliderFloat("Smoothing", &canvas.smoothing, 0.f, 0.9f);
+        ImGui::SliderFloat("Hardness", &canvas.currentStroke.hardness, 0.f, 1.f);
+        ImGui::SliderFloat("Flow", &canvas.currentStroke.flow, 0.05f, 1.f);
         int height = ImGui::GetWindowHeight();
         ImGui::End();
 
         ImGui::SetNextWindowPos(ImVec2(0, height));
-        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, 0));
+        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, windowHeight - windowHeight * 0.2 / 2 - height));
         ImGui::Begin("Layers", nullptr, lockedFlag);
         if (ImGui::Button("Add new")) canvas.changeLayer(canvas.addLayer());
         int moveFrom = -1;
@@ -613,16 +685,30 @@ int main()
             ImGui::PushID(id);
             std::string name = "Layer " + std::to_string(id);
             if (ImGui::Selectable(name.c_str(), canvas.selectedLayer == id, 0, ImVec2(120, 0))) canvas.changeLayer(id);
+            float previewWidth = ImGui::CalcItemWidth();
             ImGui::SameLine();
             if (ImGui::ArrowButton("up", ImGuiDir_Up)) { moveFrom = i; moveDir = +1; }
             ImGui::SameLine();
             if (ImGui::ArrowButton("down", ImGuiDir_Down)) { moveFrom = i; moveDir = -1; }
             ImGui::SameLine();
             if (ImGui::Button("X")) deleteId = id;
+            sf::Vector2f previewSize(previewWidth, previewWidth * canvas.height / canvas.width);
+            ImVec2 corner = ImGui::GetCursorScreenPos();
+            ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(corner.x + previewSize.x, corner.y + previewSize.y),
+                                                      IM_COL32(255, 255, 255, 255));
+            ImGui::Image(canvas.layers.at(id).texture, previewSize);
             ImGui::PopID();
         }
         if (moveFrom != -1) canvas.moveLayer(moveFrom, moveDir);
         if (deleteId != -1) canvas.deleteLayer(deleteId);
+        ImGui::End();
+
+        ImGui::SetNextWindowPos(ImVec2(windowWidth - windowWidth * 0.325 / 2 + 1, 0));
+        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, 0));
+        ImGui::Begin("Canvas Settings", nullptr, lockedFlag);
+        float bgcol[4] = {canvas.bgColor.r / 255.f, canvas.bgColor.g / 255.f, canvas.bgColor.b / 255.f, canvas.bgColor.a / 255.f};
+        if (ImGui::ColorPicker4("Background", bgcol)) canvas.previewBgColor(sf::Color(bgcol[0] * 255, bgcol[1] * 255, bgcol[2] * 255, bgcol[3] * 255));
+        if (ImGui::IsItemDeactivatedAfterEdit()) canvas.commitBgColor();
         ImGui::End();
 
         ImGui::SFML::Render(window);
