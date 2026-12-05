@@ -301,7 +301,7 @@ public:
     std::vector<Stroke> strokes;
     std::vector<UndoPatch> patches;
     sf::Image strokeStartImage;
-    float smoothing = 0.5f;
+    float smoothing = 0.5f; // property of canvas and not stroke because it's a parameter of the mouse handler and not the brush itself
     sf::Vector2f lastMouse;
     sf::Vector2f smoothedMouse;
     int strokeCount = 0;
@@ -334,7 +334,6 @@ public:
         saveStates.push_back({0, bgColor, layerOrder});
         if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
             std::cerr << "Failed to create the canvas render texture." << std::endl;
-        //composite.setSmooth(true);
     }
 
     Layer& getLayer(int layer) {
@@ -406,7 +405,7 @@ public:
         currentStroke.thickness.shrink_to_fit();
     }
 
-    UndoPatch makePatch(const Stroke& stroke, const sf::Image& before) const {
+    UndoPatch makePatch(const Stroke& stroke, const sf::Image& before) const { // finds the bounds for the newest addition and saves it
         float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
         for (size_t i = 0; i < stroke.points.size(); i++) {
             float cx = stroke.points[i].x, cy = stroke.points[i].y, r = stroke.thickness[i];
@@ -643,7 +642,8 @@ public:
         }
         std::ofstream info(destination + "/" + name + "/info");
         // bg color is not displayed on layers, so it's saved seperately
-        info << std::to_string(bgColor.r) << " " << std::to_string(bgColor.g) << " " << std::to_string(bgColor.b) << " " << std::to_string(bgColor.a);
+        info << std::to_string(bgColor.r) << " " << std::to_string(bgColor.g) << " " << std::to_string(bgColor.b) << " " << std::to_string(bgColor.a) << std::endl;
+        info << std::to_string(width) << " " << std::to_string(height);
         info.close();
 
         if (int e = zipFolder(destination + "/" + name, destination + "/" + name + ".spt"); e != 0) return e; // not gonna handle that here
@@ -653,6 +653,82 @@ public:
             return 1;
         }
 
+        return 0;
+    }
+
+    int loadLayersFromFile(std::string source, std::string name) {
+        if (!std::filesystem::is_regular_file(std::filesystem::path(source) / name)) {
+            std::cout << "Load error: " << source + "/" + name << " is not a valid simplepaint canvas file." << std::endl;
+            return 1;
+        }
+        if (int e = unzipFile(source + "/" + name, source + "/" + name + "_loaded"); e != 0) return e;
+        std::ifstream info(source + "/" + name + "_loaded/info");
+
+        std::string line;
+        std::getline(info, line);
+        std::istringstream stringStream(line);
+        std::string word;
+        std::vector<int> rgba;
+        while (std::getline(stringStream, word, ' ')) rgba.push_back(std::stoi(word));
+        if (rgba.size() < 4) {
+            std::cout << "Load error: bad rgba defined in info file of source " << name << std::endl;
+            return 2;
+        }
+        bgColor.r = rgba[0];
+        bgColor.g = rgba[1];
+        bgColor.b = rgba[2];
+        bgColor.a = rgba[3];
+        std::getline(info, line);
+        std::istringstream stringStream_(line);
+        std::string word_;
+        std::vector<int> size_;
+        while (std::getline(stringStream_, word_, ' ')) size_.push_back(std::stoi(word_));
+        if (size_.size() < 2) {
+            std::cout << "Load error: bad size defined in info file of source " << name << std::endl;
+            return 3;
+        }
+        width = size_[0];
+        height = size_[1];
+        info.close();
+
+        layers.clear();
+        layerOrder.clear();
+        strokes.clear();
+        sortedStrokes.clear();
+        patches.clear();
+        isPainting = false;
+        selectedLayer = 0;
+        isSorted = false;
+        angle = 0;
+        scale = 1;
+        saveStates.clear();
+        currentState = 0;
+
+        composite.clear();
+        strokeMask.assign(static_cast<size_t>(width) * height, 0.f);
+
+        std::map<int, std::string> layerImages;
+        for (const auto& entry : std::filesystem::directory_iterator(source + "/" + name + "_loaded")) {
+            if (entry.path().extension() == ".png") {
+                layerImages.emplace(std::stoi(entry.path().stem()), entry.path().string());
+            }
+        }
+
+        for (const auto layerImage : layerImages) {
+            getLayer(layerImage.first);
+            sf::Image image;
+            image.loadFromFile(layerImage.second);
+            layers[layerImage.first].baked = image;
+            layers[layerImage.first].live = image;
+        }
+        try { std::filesystem::remove_all(source + "/" + name + "_loaded"); }
+        catch (const std::filesystem::filesystem_error& e) {
+            std::cerr << "Filesystem error: " << e.what() << std::endl; // not returning, probably not a fatal error
+        }
+
+        saveStates.push_back({0, bgColor, layerOrder});
+        if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
+            std::cerr << "Failed to create the canvas render texture." << std::endl;
         return 0;
     }
 };
@@ -734,7 +810,7 @@ int main()
         int error = canvas.draw(&window);
         (void)error;
 
-        float r = canvas.selectedThickness * canvas.scale; // holy fucking ui
+        float r = canvas.selectedThickness * canvas.scale; // cursor
         sf::CircleShape outline(r);
         outline.setOrigin({r, r});
         outline.setPosition(mouse);
@@ -743,7 +819,7 @@ int main()
         outline.setOutlineThickness(2);
         window.draw(outline, invertBlend);
 
-        sf::RectangleShape r1({windowWidth * 0.325 / 2, windowHeight});
+        sf::RectangleShape r1({windowWidth * 0.325 / 2, windowHeight});  // holy fucking ui
         r1.setPosition({0, 0});
         sf::RectangleShape r2({windowWidth, windowHeight * 0.2 / 2});
         r2.setPosition({0, 0});
@@ -802,8 +878,7 @@ int main()
             if (ImGui::Button("X")) deleteId = id;
             sf::Vector2f previewSize(previewWidth, previewWidth * canvas.height / canvas.width);
             ImVec2 corner = ImGui::GetCursorScreenPos();
-            ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(corner.x + previewSize.x, corner.y + previewSize.y),
-                                                      IM_COL32(255, 255, 255, 255));
+            ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(corner.x + previewSize.x, corner.y + previewSize.y), IM_COL32(255, 255, 255, 255));
             ImGui::Image(canvas.layers.at(id).texture, previewSize);
             ImGui::PopID();
         }
@@ -819,9 +894,9 @@ int main()
         if (ImGui::IsItemDeactivatedAfterEdit()) canvas.commitBgColor();
         ImGui::End();
 
-        ImGui::Begin("save");
-        if (ImGui::Button("save")) canvas.saveLayersToFile(".", "test");
-        ImGui::End();
+        //ImGui::Begin("save");
+        //if (ImGui::Button("save")) canvas.saveLayersToFile(".", "test");
+        //ImGui::End();
 
         ImGui::SFML::Render(window);
         window.display();
