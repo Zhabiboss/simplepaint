@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1794827669 source:z:\simplepaint\simplepaint\main.cpp
+1796474546 source:z:\simplepaint\simplepaint\main.cpp
 	<iostream>
 	<fstream>
 	<string>
@@ -9,10 +9,14 @@
 	<map>
 	<cmath>
 	<memory>
+	<filesystem>
+	<ctime>
+	<cstdlib>
 	<SFML/Graphics.hpp>
 	<nlohmann/json.hpp>
 	"imgui/imgui.h"
 	"imgui/imgui-SFML.h"
+	"miniz.h"
 
 1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics.hpp
 	<SFML/Graphics/BlendMode.hpp>
@@ -989,4 +993,24 @@
 
 1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\system\nativeactivity.hpp
 	<SFML/System/Export.hpp>
+
+1782913581 z:\simplepaint\simplepaint\include\miniz.h
+	<stddef.h>
+	<time.h>
+	<assert.h>
+	<stdint.h>
+	<stdlib.h>
+	<string.h>
+	<stdio.h>
+
+1782913581 source:z:\simplepaint\simplepaint\miniz.c
+	"miniz.h"
+	<sys/stat.h>
+	<windows.h>
+	<sys/utime.h>
+	<sys/utime.h>
+	<sys/utime.h>
+	<utime.h>
+	<utime.h>
+	<utime.h>
 

@@ -7,16 +7,19 @@
 #include <map>
 #include <cmath>
 #include <memory>
+#include <filesystem>
+#include <ctime>
+#include <cstdlib>
 
 #include <SFML/Graphics.hpp>
 #include <nlohmann/json.hpp>
-
 #include "imgui/imgui.h"
 #include "imgui/imgui-SFML.h"
+#include "miniz.h"
 
 using json = nlohmann::json;
 
-sf::Color blendOver(sf::Color dst, sf::Color src) {
+sf::Color blendOver(sf::Color dst, sf::Color src) { // add color src to destination color dst with transparency
     if (src.a == 255) return src;
     float sa = src.a / 255.f;
     float da = dst.a / 255.f;
@@ -29,7 +32,7 @@ sf::Color blendOver(sf::Color dst, sf::Color src) {
                      static_cast<std::uint8_t>(std::round(outA * 255)));
 }
 
-float brushProfile(float d, float radius, float hardness) {
+float brushProfile(float d, float radius, float hardness) { //
     float fade = std::max(1.f, radius * (1 - hardness));
     return std::clamp((radius + 0.5f - d) / fade, 0.f, 1.f);
 }
@@ -219,6 +222,74 @@ struct UndoPatch {
     sf::Vector2u position;
     sf::Image pixels;
 };
+
+int zipFolder(const std::filesystem::path& source, const std::filesystem::path& destination) {
+    if (!std::filesystem::exists(source) || !std::filesystem::is_directory(source)) {
+        std::cerr << "Filesystem error: source directory does not exist." << std::endl;
+        return 1;
+    }
+
+    mz_zip_archive zipArchive;
+    std::memset(&zipArchive, 0, sizeof(zipArchive));
+    if (!mz_zip_writer_init_file(&zipArchive, destination.string().c_str(), 0)) {
+        std::cerr << "Filesystem error: failed to initialize zip file." << std::endl;
+        return 2;
+    }
+
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(source)) {
+        if (entry.is_regular_file()) {
+            std::filesystem::path relativePath = std::filesystem::relative(entry.path(), source);
+
+            std::string archiveEntryName = relativePath.generic_string();
+            std::string fullSourcePath = entry.path().string();
+
+            if (!mz_zip_writer_add_file(&zipArchive, archiveEntryName.c_str(), fullSourcePath.c_str(), nullptr, 0, MZ_DEFAULT_COMPRESSION)) {
+                std::cerr << "Filesystem error: failed to add file: " << fullSourcePath << std::endl;
+                mz_zip_writer_end(&zipArchive);
+                return 3;
+            }
+        }
+    }
+    if (!mz_zip_writer_finalize_archive(&zipArchive)) {
+        std::cerr << "Filesystem error: failed to finalize zip archive." << std::endl;
+        mz_zip_writer_end(&zipArchive);
+        return 4;
+    }
+
+    mz_zip_writer_end(&zipArchive);
+    return 0;
+}
+
+int unzipFile(const std::string& source, const std::string& destination) {
+    mz_zip_archive zip;
+    std::memset(&zip, 0, sizeof(zip));
+    if (!mz_zip_reader_init_file(&zip, source.c_str(), 0)) {
+        std::cerr << "Filesystem error: failed to open zip: " << source << std::endl;
+        return 1;
+    }
+
+    std::filesystem::create_directories(destination);
+    mz_uint numFiles = mz_zip_reader_get_num_files(&zip);
+
+    for (mz_uint i = 0; i < numFiles; ++i) {
+        mz_zip_archive_file_stat fileStat;
+        if (!mz_zip_reader_file_stat(&zip, i, &fileStat)) continue;
+
+        std::filesystem::path destinationPath = std::filesystem::path(destination) / fileStat.m_filename;
+
+        if (mz_zip_reader_is_file_a_directory(&zip, i)) {
+            std::filesystem::create_directories(destinationPath);
+        } else {
+            std::filesystem::create_directories(destinationPath.parent_path());
+            if (!mz_zip_reader_extract_to_file(&zip, i, destinationPath.string().c_str(), 0)) {
+                std::cerr << "Filesystem error: failed to extract: " << fileStat.m_filename << std::endl; // if fails, probably don't wanna abort prematurely
+            }
+        }
+    }
+
+    mz_zip_reader_end(&zip);
+    return 0;
+}
 
 class Canvas {
 public:
@@ -537,6 +608,53 @@ public:
         window->draw(canvasSprite, states);
         return 0;
     }
+
+    int saveResultToFile(std::string destination, std::string name) { // save flattened canvas
+        composite.clear(sf::Color::Transparent);
+
+        sf::RectangleShape background({static_cast<float>(width), static_cast<float>(height)});
+        background.setFillColor(bgColor);
+        composite.draw(background);
+
+        for (int id : layerOrder) {
+            Layer& layer = layers.at(id);
+            layer.texture.update(layer.live);
+            sf::Sprite sprite(layer.texture);
+            composite.draw(sprite);
+        }
+        composite.display();
+        sf::Image result = composite.getTexture().copyToImage();
+        if (!result.saveToFile(destination + "/" + name)) {
+            std::cout << "Save error: failed to save canvas to file." << std::endl;
+            return 1;
+        }
+        return 0;
+    }
+
+    int saveLayersToFile(std::string destination, std::string name) {
+        std::filesystem::create_directory(destination + "/" + name);
+        for (int id : layerOrder) {
+            Layer& layer = layers.at(id);
+            sf::Image image = layer.live;
+            if (!image.saveToFile(destination + "/" + name + "/" + std::to_string(id) + ".png")) {
+                std::cout << "Save error: failed to save layer with id " << std::to_string(id) << "." << std::endl;
+                return 1;
+            }
+        }
+        std::ofstream info(destination + "/" + name + "/info");
+        // bg color is not displayed on layers, so it's saved seperately
+        info << std::to_string(bgColor.r) << " " << std::to_string(bgColor.g) << " " << std::to_string(bgColor.b) << " " << std::to_string(bgColor.a);
+        info.close();
+
+        if (int e = zipFolder(destination + "/" + name, destination + "/" + name + ".spt"); e != 0) return e; // not gonna handle that here
+        try { std::filesystem::remove_all(destination + "/" + name); }
+        catch (const std::filesystem::filesystem_error& e) {
+            std::cerr << "Filesystem error: " << e.what() << std::endl;
+            return 1;
+        }
+
+        return 0;
+    }
 };
 
 int main()
@@ -603,16 +721,6 @@ int main()
 
         ImGui::SFML::Update(window, deltaClock.restart());
 
-        //float col[4] = { canvas.bgColor.r / 255.f, canvas.bgColor.g / 255.f,
-        //         canvas.bgColor.b / 255.f, canvas.bgColor.a / 255.f };
-        //ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
-        //ImGui::Begin("BG color", nullptr, lockedFlag);
-        //if (ImGui::ColorEdit4("", col))
-        //    canvas.previewBgColor(sf::Color(col[0] * 255, col[1] * 255, col[2] * 255, col[3] * 255));
-        //if (ImGui::IsItemDeactivatedAfterEdit())
-        //    canvas.commitBgColor();
-        //ImGui::End();
-
         sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window));
         if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Middle) && !ImGui::GetIO().WantCaptureMouse) {
             sf::Vector2f delta = mouse - mouse0;
@@ -626,7 +734,7 @@ int main()
         int error = canvas.draw(&window);
         (void)error;
 
-        float r = canvas.selectedThickness * canvas.scale;
+        float r = canvas.selectedThickness * canvas.scale; // holy fucking ui
         sf::CircleShape outline(r);
         outline.setOrigin({r, r});
         outline.setPosition(mouse);
@@ -709,6 +817,10 @@ int main()
         float bgcol[4] = {canvas.bgColor.r / 255.f, canvas.bgColor.g / 255.f, canvas.bgColor.b / 255.f, canvas.bgColor.a / 255.f};
         if (ImGui::ColorPicker4("Background", bgcol)) canvas.previewBgColor(sf::Color(bgcol[0] * 255, bgcol[1] * 255, bgcol[2] * 255, bgcol[3] * 255));
         if (ImGui::IsItemDeactivatedAfterEdit()) canvas.commitBgColor();
+        ImGui::End();
+
+        ImGui::Begin("save");
+        if (ImGui::Button("save")) canvas.saveLayersToFile(".", "test");
         ImGui::End();
 
         ImGui::SFML::Render(window);
