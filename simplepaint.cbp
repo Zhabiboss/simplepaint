@@ -30,6 +30,8 @@
 				</Compiler>
 				<Linker>
 					<Add option="-s" />
+					<Add option="-static-libstdc++" />
+					<Add option="-static-libgcc" />
 					<Add library="sfml-graphics" />
 					<Add library="sfml-window" />
 					<Add library="sfml-system" />
@@ -43,7 +45,10 @@
 			<Add directory="include" />
 		</Compiler>
 		<Linker>
+			<Add option="-static" />
 			<Add library="opengl32" />
+			<Add library="ole32" />
+			<Add library="uuid" />
 			<Add directory="Z:/SFML-3.1.0-windows-gcc-14.2.0-mingw-64-bit/SFML-3.1.0/lib" />
 		</Linker>
 		<Unit filename="include/imgui/imgui-SFML.cpp" />
@@ -52,6 +57,9 @@
 		<Unit filename="include/imgui/imgui_tables.cpp" />
 		<Unit filename="include/imgui/imgui_widgets.cpp" />
 		<Unit filename="main.cpp" />
+		<Unit filename="miniz.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Extensions>
 			<lib_finder disable_auto="1" />
 		</Extensions>

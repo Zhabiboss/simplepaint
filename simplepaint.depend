@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1796474933 source:z:\simplepaint\simplepaint\main.cpp
+1796509214 source:z:\simplepaint\simplepaint\main.cpp
 	<iostream>
 	<fstream>
 	<string>
@@ -17,6 +17,7 @@
 	"imgui/imgui.h"
 	"imgui/imgui-SFML.h"
 	"miniz.h"
+	"portable-file-dialogs.h"
 
 1776350337 z:\sfml-3.1.0-windows-gcc-14.2.0-mingw-64-bit\sfml-3.1.0\include\sfml\graphics.hpp
 	<SFML/Graphics/BlendMode.hpp>
@@ -1013,4 +1014,31 @@
 	<utime.h>
 	<utime.h>
 	<utime.h>
+
+1796503717 z:\simplepaint\simplepaint\include\portable-file-dialogs.h
+	<windows.h>
+	<commdlg.h>
+	<shlobj.h>
+	<shobjidl.h>
+	<shellapi.h>
+	<strsafe.h>
+	<future>
+	<userenv.h>
+	<emscripten.h>
+	<cstdio>
+	<cstdlib>
+	<fcntl.h>
+	<unistd.h>
+	<csignal>
+	<sys/stat.h>
+	<sys/wait.h>
+	<pwd.h>
+	<string>
+	<memory>
+	<iostream>
+	<map>
+	<set>
+	<regex>
+	<thread>
+	<chrono>
 

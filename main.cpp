@@ -16,6 +16,7 @@
 #include "imgui/imgui.h"
 #include "imgui/imgui-SFML.h"
 #include "miniz.h"
+#include "portable-file-dialogs.h"
 
 using json = nlohmann::json;
 
@@ -358,7 +359,7 @@ public:
         return t;
     }
 
-    void handleMouse(sf::RenderWindow* window) {
+    bool handleMouse(sf::RenderWindow* window) {
         sf::Vector2f mouse = window->mapPixelToCoords(sf::Mouse::getPosition(*window));
         sf::Vector2f local = getTransform().getInverse().transformPoint(mouse);
         bool inside = local.x >= 0 && local.y >= 0 && local.x < width && local.y < height;
@@ -366,9 +367,12 @@ public:
         if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) && inside) {
             if (!isPainting) beginStroke(local);
             else continueStroke(local);
+            return true;
         } else if (isPainting) {
             endStroke();
+            return true;
         }
+        return false;
     }
 
     void beginStroke(sf::Vector2f position) {
@@ -631,6 +635,7 @@ public:
     }
 
     int saveLayersToFile(std::string destination, std::string name) {
+        if (std::filesystem::exists(destination + "/" + name)) std::filesystem::remove(destination + "/" + name);
         std::filesystem::create_directory(destination + "/" + name);
         for (int id : layerOrder) {
             Layer& layer = layers.at(id);
@@ -671,7 +676,7 @@ public:
         std::vector<int> rgba;
         while (std::getline(stringStream, word, ' ')) rgba.push_back(std::stoi(word));
         if (rgba.size() < 4) {
-            std::cout << "Load error: bad rgba defined in info file of source " << name << std::endl;
+            std::cout << "Load error: invalid rgba defined in info file of source " << name << std::endl;
             return 2;
         }
         bgColor.r = rgba[0];
@@ -684,7 +689,7 @@ public:
         std::vector<int> size_;
         while (std::getline(stringStream_, word_, ' ')) size_.push_back(std::stoi(word_));
         if (size_.size() < 2) {
-            std::cout << "Load error: bad size defined in info file of source " << name << std::endl;
+            std::cout << "Load error: invalid size defined in info file of source " << name << std::endl;
             return 3;
         }
         width = size_[0];
@@ -723,12 +728,12 @@ public:
         }
         try { std::filesystem::remove_all(source + "/" + name + "_loaded"); }
         catch (const std::filesystem::filesystem_error& e) {
-            std::cerr << "Filesystem error: " << e.what() << std::endl; // not returning, probably not a fatal error
+            std::cout << "Filesystem error: " << e.what() << std::endl; // not returning, probably not a fatal error
         }
 
         saveStates.push_back({0, bgColor, layerOrder});
         if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
-            std::cerr << "Failed to create the canvas render texture." << std::endl;
+            std::cerr << "Failed to create the canvas render texture." << std::endl; // oh that's pretty fatal
         return 0;
     }
 };
@@ -755,8 +760,19 @@ int main()
     unsigned windowHeight = 900;
     int canvasWidth = 1080;
     int canvasHeight = 720;
-    Canvas canvas(canvasWidth, canvasHeight, sf::Color::White, (windowWidth * 0.325) / 2, (windowHeight * 0.2) / 2);
+    float canvasX = windowWidth * 0.325 / 2;
+    float canvasY = windowHeight * 0.2 / 2;
+    int topBarHeight = 30;
+    Canvas canvas(canvasWidth, canvasHeight, sf::Color::White, canvasX, canvasY);
     canvas.render();
+
+    bool openTab = false; // not open tab, it's IS open tab OPEN
+    std::string promptedProjectPath;
+    bool isUserSureNotification = false;
+    int confirmationNotificationWidth = 300;
+    int confirmationNotificationHeight = 80;
+    bool isSaved = false;
+    std::string currentProjectPath = "";
 
     sf::Color appBgColor = sf::Color(12, 4, 15);
     sf::BlendMode invertBlend(sf::BlendMode::Factor::OneMinusDstColor, sf::BlendMode::Factor::OneMinusSrcColor, sf::BlendMode::Equation::Add);
@@ -783,11 +799,11 @@ int main()
                 windowWidth = resized->size.x;
                 windowHeight = resized->size.y;
             }
-            else if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key && !ImGui::GetIO().WantCaptureKeyboard) {
+            else if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key && !ImGui::GetIO().WantCaptureKeyboard && window.hasFocus()) {
                 if (key->control && key->code == sf::Keyboard::Key::Z) canvas.undo();
                 if (key->control && key->code == sf::Keyboard::Key::Y) canvas.redo();
             }
-            else if (const auto* wheelScrolled = event->getIf<sf::Event::MouseWheelScrolled>(); wheelScrolled && !ImGui::GetIO().WantCaptureMouse) {
+            else if (const auto* wheelScrolled = event->getIf<sf::Event::MouseWheelScrolled>(); wheelScrolled && !ImGui::GetIO().WantCaptureMouse && window.hasFocus()) {
                 if (wheelScrolled->wheel == sf::Mouse::Wheel::Vertical) {
                     if (!sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LControl)) canvas.scale *= (wheelScrolled->delta > 0) ? 1.1f : 1 / 1.1f;
                     else canvas.angle += wheelScrolled->delta / 10;
@@ -798,7 +814,7 @@ int main()
         ImGui::SFML::Update(window, deltaClock.restart());
 
         sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window));
-        if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Middle) && !ImGui::GetIO().WantCaptureMouse) {
+        if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Middle) && !ImGui::GetIO().WantCaptureMouse && window.hasFocus()) {
             sf::Vector2f delta = mouse - mouse0;
             canvas.x += delta.x;
             canvas.y += delta.y;
@@ -806,7 +822,9 @@ int main()
         mouse0 = mouse;
 
         window.clear(appBgColor);
-        if (!ImGui::GetIO().WantCaptureMouse) canvas.handleMouse(&window);
+        if (!ImGui::GetIO().WantCaptureMouse && window.hasFocus()) {
+            if (canvas.handleMouse(&window)) isSaved = false;
+        }
         int error = canvas.draw(&window);
         (void)error;
 
@@ -819,14 +837,14 @@ int main()
         outline.setOutlineThickness(2);
         window.draw(outline, invertBlend);
 
-        sf::RectangleShape r1({windowWidth * 0.325 / 2, windowHeight});  // holy fucking ui
+        sf::RectangleShape r1({canvasX, windowHeight});  // holy fucking ui
         r1.setPosition({0, 0});
-        sf::RectangleShape r2({windowWidth, windowHeight * 0.2 / 2});
+        sf::RectangleShape r2({windowWidth, canvasY});
         r2.setPosition({0, 0});
-        sf::RectangleShape r3({windowWidth * 0.325 / 2, windowHeight});
-        r3.setPosition({windowWidth - windowWidth * 0.325 / 2, 0});
-        sf::RectangleShape r4({windowWidth, windowHeight * 0.2 / 2});
-        r4.setPosition({0, windowHeight - windowHeight * 0.2 / 2});
+        sf::RectangleShape r3({canvasX, windowHeight});
+        r3.setPosition({windowWidth - canvasX, 0});
+        sf::RectangleShape r4({windowWidth, canvasY});
+        r4.setPosition({0, windowHeight - canvasY});
         r1.setFillColor(appBgColor);
         r2.setFillColor(appBgColor);
         r3.setFillColor(appBgColor);
@@ -835,16 +853,101 @@ int main()
         window.draw(r2);
         window.draw(r3);
         window.draw(r4);
-        sf::RectangleShape edges({windowWidth * 0.675, windowHeight * 0.8});
-        edges.setPosition({windowWidth * 0.325 / 2, windowHeight * 0.2 / 2});
+        sf::RectangleShape edges({windowWidth - canvasX * 2, windowHeight - canvasY * 2});
+        edges.setPosition({canvasX, canvasY});
         edges.setFillColor(sf::Color::Transparent);
         edges.setOutlineColor(sf::Color::White);
         edges.setOutlineThickness(1);
         window.draw(edges);
 
-        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, 0));
-        ImGui::Begin("Brush settings", nullptr, lockedFlag);
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(ImVec2(windowWidth, topBarHeight));
+        ImGui::Begin("Tabs", nullptr, lockedFlag | ImGuiWindowFlags_NoTitleBar);
+        if (ImGui::Button("File")) {
+            openTab = !openTab;
+        }
+        ImGui::End();
+        if (openTab) {
+            ImGui::SetNextWindowPos(ImVec2(0, topBarHeight));
+            ImGui::SetNextWindowSize(ImVec2(150, 100));
+            ImGui::Begin("File", nullptr, lockedFlag | ImGuiWindowFlags_NoTitleBar);
+            if (ImGui::Button("Open project")) {
+                auto selection = pfd::open_file("Select a file", ".", {"simplepaint canvas", "*.spt"}).result();
+                if (!selection.empty()) {
+                    promptedProjectPath = selection[0];
+                    isUserSureNotification = true;
+                }
+            }
+            if (ImGui::Button("Save project as")) {
+                auto destination = pfd::save_file("Select a file", ".", {"simplepaint canvas", "*.spt"}, pfd::opt::force_overwrite).result();
+                std::filesystem::path destinationPath(destination);
+                canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
+                isSaved = true;
+                currentProjectPath = destination;
+            }
+            if (ImGui::Button("Save project")) {
+                if (currentProjectPath == "") {
+                    auto destination = pfd::save_file("Select a file", ".", {"simplepaint canvas", "*.spt"}, pfd::opt::force_overwrite).result();
+                    std::filesystem::path destinationPath(destination);
+                    canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
+                    currentProjectPath = destination;
+                    isSaved = true;
+                } else {
+                    std::filesystem::path destinationPath(currentProjectPath);
+                    canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
+                    isSaved = true;
+                }
+            }
+            if (ImGui::Button("Save image as")) {
+                auto destination = pfd::save_file("Select a file", ".", {"Images", "*.png"}, pfd::opt::force_overwrite).result();
+                std::filesystem::path destinationPath(destination);
+                canvas.saveResultToFile(destinationPath.parent_path().string(), destinationPath.filename().string()); // unlike saveLayersToFile it requires the extension too. why? idk
+            }
+            ImGui::End();
+        }
+
+        if (isUserSureNotification) {
+            if (!isSaved) {
+                ImGui::SetNextWindowPos(ImVec2(windowWidth / 2 - confirmationNotificationWidth / 2, windowHeight / 2 - confirmationNotificationHeight / 2));
+                ImGui::SetNextWindowSize(ImVec2(confirmationNotificationWidth, confirmationNotificationHeight));
+                ImGui::Begin("Are you sure?", nullptr, lockedFlag);
+                ImGui::Text("All unsaved changes will be lost.");
+                if (ImGui::Button("Don't save")) {
+                    std::filesystem::path path(promptedProjectPath);
+                    canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
+                    currentProjectPath = promptedProjectPath;
+                    promptedProjectPath = "";
+                    isUserSureNotification = false;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Save")) {
+                    auto destination = pfd::save_file("Select a file", ".", {"simplepaint canvas", "*.spt"}, pfd::opt::force_overwrite).result();
+                    std::filesystem::path destinationPath(destination);
+                    canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
+                    std::filesystem::path path(promptedProjectPath);
+                    canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
+                    currentProjectPath = promptedProjectPath;
+                    promptedProjectPath = "";
+                    isUserSureNotification = false;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel")) {
+                    promptedProjectPath = "";
+                    isUserSureNotification = false;
+                }
+                ImGui::End();
+            } else {
+                std::filesystem::path path(promptedProjectPath);
+                canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
+                currentProjectPath = promptedProjectPath;
+                promptedProjectPath = "";
+                isUserSureNotification = false;
+            }
+        }
+
+        ImGui::SetNextWindowPos(ImVec2(0, canvasY), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(canvasX - 1, 0));
+        ImGui::Begin("Brush settings", nullptr, lockedFlag | ImGuiWindowFlags_NoBringToFrontOnFocus);
         int thickness = canvas.selectedThickness;
         if (ImGui::SliderInt("Thickness", &thickness, 1, 100)) canvas.changeThickness(thickness);
         float col[4] = {canvas.selectedColor.r / 255.f, canvas.selectedColor.g / 255.f, canvas.selectedColor.b / 255.f, canvas.selectedColor.a / 255.f};
@@ -854,12 +957,12 @@ int main()
         ImGui::SliderFloat("Smoothing", &canvas.smoothing, 0.f, 0.9f);
         ImGui::SliderFloat("Hardness", &canvas.currentStroke.hardness, 0.f, 1.f);
         ImGui::SliderFloat("Flow", &canvas.currentStroke.flow, 0.05f, 1.f);
-        int height = ImGui::GetWindowHeight();
+        int height1 = ImGui::GetWindowHeight();
         ImGui::End();
 
-        ImGui::SetNextWindowPos(ImVec2(0, height));
-        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, windowHeight - windowHeight * 0.2 / 2 - height));
-        ImGui::Begin("Layers", nullptr, lockedFlag);
+        ImGui::SetNextWindowPos(ImVec2(0, canvasY + height1));
+        ImGui::SetNextWindowSize(ImVec2(canvasX - 1, windowHeight - canvasY * 2 - height1));
+        ImGui::Begin("Layers", nullptr, lockedFlag | ImGuiWindowFlags_NoBringToFrontOnFocus);
         if (ImGui::Button("Add new")) canvas.changeLayer(canvas.addLayer());
         int moveFrom = -1;
         int moveDir = 0;
@@ -886,9 +989,9 @@ int main()
         if (deleteId != -1) canvas.deleteLayer(deleteId);
         ImGui::End();
 
-        ImGui::SetNextWindowPos(ImVec2(windowWidth - windowWidth * 0.325 / 2 + 1, 0));
-        ImGui::SetNextWindowSize(ImVec2(windowWidth * 0.325 / 2 - 1, 0));
-        ImGui::Begin("Canvas Settings", nullptr, lockedFlag);
+        ImGui::SetNextWindowPos(ImVec2(windowWidth - canvasX + 1, canvasY));
+        ImGui::SetNextWindowSize(ImVec2(canvasX - 1, 0));
+        ImGui::Begin("Canvas Settings", nullptr, lockedFlag | ImGuiWindowFlags_NoBringToFrontOnFocus);
         float bgcol[4] = {canvas.bgColor.r / 255.f, canvas.bgColor.g / 255.f, canvas.bgColor.b / 255.f, canvas.bgColor.a / 255.f};
         if (ImGui::ColorPicker4("Background", bgcol)) canvas.previewBgColor(sf::Color(bgcol[0] * 255, bgcol[1] * 255, bgcol[2] * 255, bgcol[3] * 255));
         if (ImGui::IsItemDeactivatedAfterEdit()) canvas.commitBgColor();
