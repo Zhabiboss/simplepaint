@@ -33,7 +33,7 @@ sf::Color blendOver(sf::Color dst, sf::Color src) { // add color src to destinat
                      static_cast<std::uint8_t>(std::round(outA * 255)));
 }
 
-float brushProfile(float d, float radius, float hardness) { //
+float brushProfile(float d, float radius, float hardness) {
     float fade = std::max(1.f, radius * (1 - hardness));
     return std::clamp((radius + 0.5f - d) / fade, 0.f, 1.f);
 }
@@ -192,6 +192,7 @@ public:
 
     void renderPiece(sf::Image& image, const sf::Image& base, size_t i, std::vector<float>& density) const {
         if (i == 0) {
+            // removed because it was adding an extra one at the beginning which fucked with transparent brushes in a way i don't like
             //drawDab(image, base, brushTable(thickness[0], hardness, flow), points[0], color, isEraser, density);
             return;
         }
@@ -736,14 +737,25 @@ public:
 
         saveStates.push_back({0, bgColor, layerOrder});
         if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
-            std::cerr << "Failed to create the canvas render texture." << std::endl; // oh that's pretty fatal
+            std::cerr << "Failed to create the canvas render texture." << std::endl; // oh that's pretty fatal, maybe do quit this time
         return 0;
     }
 };
 
-int main()
-{
-    // read settings file
+void rewriteCache(std::string projectPath) {
+    std::ofstream fsCacheWrite("Resources/cache.json");
+    if (!fsCacheWrite.is_open()) { // oh god what the hell happened (doesn't care)
+        std::cout << "Filesystem warning: cannot write to cache file. Check for permissions." << std::endl;
+    } else {
+        json cache = {
+            {"projectPath", projectPath}
+        };
+        fsCacheWrite << std::setw(4) << cache << std::endl;
+    }
+}
+
+int main() {
+    // load settings from file
     std::ifstream fsSettings("Resources/settings.json");
     if (!fsSettings.is_open()) {
         std::cout << "Failed to open settings file." << std::endl;
@@ -752,12 +764,12 @@ int main()
     std::string version;
     try {
         json data = json::parse(fsSettings);
-        // load settings
         version = data["version"];
     }
     catch (const json::exception& e) {
         std::cerr << "Settings error: " << e.what() << std::endl;
     }
+    fsSettings.close();
 
     unsigned windowWidth = 1600;
     unsigned windowHeight = 900;
@@ -769,13 +781,27 @@ int main()
     Canvas canvas(canvasWidth, canvasHeight, sf::Color::White, canvasX, canvasY);
     canvas.render();
 
-    bool openTab = false; // not open tab, it's IS open tab OPEN
+    std::string projectPath = "none";
+    std::ifstream fsCache("Resources/cache.json");
+    if (!fsCache.is_open()) {
+        rewriteCache("none");
+    } else {
+        json cache = json::parse(fsCache);
+        projectPath = cache["projectPath"];
+    }
+    if (projectPath != "none") {
+        std::filesystem::path path(projectPath);
+        canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
+    }
+
+    bool fileTab = false;
     std::string promptedProjectPath;
     bool isUserSureNotification = false;
     int confirmationNotificationWidth = 300;
     int confirmationNotificationHeight = 80;
     bool isSaved = false;
     std::string currentProjectPath = "";
+    if (projectPath != "none") currentProjectPath = projectPath;
 
     bool openProjectButtonPressed = false;
     bool saveProjectAsButtonPressed = false;
@@ -849,7 +875,7 @@ int main()
         outline.setOutlineThickness(2);
         window.draw(outline, invertBlend);
 
-        sf::RectangleShape r1({canvasX, windowHeight});  // holy fucking ui
+        sf::RectangleShape r1({canvasX, windowHeight});  // holy fucking ui (just the boundaries around the canvas)
         r1.setPosition({0, 0});
         sf::RectangleShape r2({windowWidth, canvasY});
         r2.setPosition({0, 0});
@@ -876,10 +902,10 @@ int main()
         ImGui::SetNextWindowSize(ImVec2(windowWidth, topBarHeight));
         ImGui::Begin("Tabs", nullptr, lockedFlag | ImGuiWindowFlags_NoTitleBar);
         if (ImGui::Button("File")) {
-            openTab = !openTab;
+            fileTab = !fileTab;
         }
         ImGui::End();
-        if (openTab) {
+        if (fileTab) {
             ImGui::SetNextWindowPos(ImVec2(0, topBarHeight));
             ImGui::Begin("File", nullptr, lockedFlag | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
             float full_width = ImGui::GetContentRegionAvail().x;
@@ -906,6 +932,7 @@ int main()
             canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
             isSaved = true;
             currentProjectPath = destination;
+            rewriteCache(currentProjectPath);
             saveProjectAsButtonPressed = false;
         }
         if (saveProjectButtonPressed) {
@@ -914,6 +941,7 @@ int main()
                 std::filesystem::path destinationPath(destination);
                 canvas.saveLayersToFile(destinationPath.parent_path().string(), destinationPath.stem().string());
                 currentProjectPath = destination;
+                rewriteCache(currentProjectPath);
                 isSaved = true;
             } else {
                 std::filesystem::path destinationPath(currentProjectPath);
@@ -925,7 +953,7 @@ int main()
         if (saveImageAsButtonPressed) {
             auto destination = pfd::save_file("Select a file", ".", {"Images", "*.png"}, pfd::opt::force_overwrite).result();
             std::filesystem::path destinationPath(destination);
-            canvas.saveResultToFile(destinationPath.parent_path().string(), destinationPath.filename().string()); // unlike saveLayersToFile it requires the extension too. why? idk
+            canvas.saveResultToFile(destinationPath.parent_path().string(), destinationPath.filename().string());
             saveImageAsButtonPressed = false;
         }
 
@@ -939,6 +967,7 @@ int main()
                     std::filesystem::path path(promptedProjectPath);
                     canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
                     currentProjectPath = promptedProjectPath;
+                    rewriteCache(currentProjectPath);
                     promptedProjectPath = "";
                     isUserSureNotification = false;
                 }
@@ -950,6 +979,7 @@ int main()
                     std::filesystem::path path(promptedProjectPath);
                     canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
                     currentProjectPath = promptedProjectPath;
+                    rewriteCache(currentProjectPath);
                     promptedProjectPath = "";
                     isUserSureNotification = false;
                 }
@@ -963,6 +993,7 @@ int main()
                 std::filesystem::path path(promptedProjectPath);
                 canvas.loadLayersFromFile(path.parent_path().string(), path.filename().string());
                 currentProjectPath = promptedProjectPath;
+                rewriteCache(currentProjectPath);
                 promptedProjectPath = "";
                 isUserSureNotification = false;
             }
