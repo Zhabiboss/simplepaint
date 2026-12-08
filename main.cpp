@@ -10,6 +10,9 @@
 #include <filesystem>
 #include <ctime>
 #include <cstdlib>
+#include <cstring>
+#include <sstream>
+#include <iomanip>
 
 #include <SFML/Graphics.hpp>
 #include <nlohmann/json.hpp>
@@ -165,6 +168,55 @@ void drawSegment(sf::Image& image, const sf::Image& base, const BrushTable& brus
         }
 }
 
+struct UndoPatch {
+    sf::Vector2u position;
+    sf::Image pixels;
+};
+
+float colorDifference(sf::Color p, sf::Color q) {
+    float pa = p.a / 255.f, qa = q.a / 255.f;
+    float dr = p.r * pa - q.r * qa;
+    float dg = p.g * pa - q.g * qa;
+    float db = p.b * pa - q.b * qa;
+    float da = static_cast<float>(p.a) - static_cast<float>(q.a);
+    return std::sqrt(dr * dr + dg * dg + db * db + da * da);
+}
+
+bool floodFill(sf::Image& image, sf::Vector2u start, sf::Color color,
+               sf::Vector2u& minCorner, sf::Vector2u& maxCorner, float maxDifference = 30.f) {
+    sf::Vector2u size = image.getSize();
+    if (start.x >= size.x || start.y >= size.y) return false;
+    sf::Color old = image.getPixel(start);
+    if (old == color) return false;
+
+    std::vector<std::uint8_t> visited(static_cast<size_t>(size.x) * size.y, 0);
+    bool changed = false;
+    minCorner = start;
+    maxCorner = start;
+    std::vector<sf::Vector2u> pixels = {start};
+    while (!pixels.empty()) {
+        sf::Vector2u pixel = pixels.back();
+        pixels.pop_back();
+        if (pixel.x >= size.x || pixel.y >= size.y) continue;
+        std::uint8_t& seen = visited[static_cast<size_t>(pixel.y) * size.x + pixel.x];
+        if (seen) continue;
+        seen = 1;
+        sf::Color pixelColor = image.getPixel(pixel);
+        if (colorDifference(pixelColor, old) > maxDifference) continue;
+        if (pixelColor != color) {
+            image.setPixel(pixel, color);
+            minCorner = {std::min(minCorner.x, pixel.x), std::min(minCorner.y, pixel.y)};
+            maxCorner = {std::max(maxCorner.x, pixel.x), std::max(maxCorner.y, pixel.y)};
+            changed = true;
+        }
+        pixels.push_back(pixel - sf::Vector2u(1, 0));
+        pixels.push_back(pixel + sf::Vector2u(1, 0));
+        pixels.push_back(pixel - sf::Vector2u(0, 1));
+        pixels.push_back(pixel + sf::Vector2u(0, 1));
+    }
+    return changed;
+}
+
 class Stroke {
 public:
     std::vector<sf::Vector2f> points = {};
@@ -176,6 +228,8 @@ public:
     int id;
     float hardness = 1.f;
     float flow = 1.f;
+    bool isFill = false;
+    UndoPatch filled;
 
     Stroke(bool isEraser_, sf::Color color_, float baseThickness_, int id_, int layer_ = 0) {
         isEraser = isEraser_;
@@ -202,6 +256,11 @@ public:
     }
 
     void render(sf::Image& image, std::vector<float>& density) const {
+        if (isFill) {
+            if (!image.copy(filled.pixels, filled.position))
+                std::cerr << "Failed to redraw bucket fill." << std::endl;
+            return;
+        }
         std::fill(density.begin(), density.end(), 0.f);
         const sf::Image base = image;
         for (size_t i = 0; i < points.size(); i++) renderPiece(image, base, i, density);
@@ -218,11 +277,6 @@ struct Layer {
     sf::Image baked;
     sf::Image live;
     sf::Texture texture;
-};
-
-struct UndoPatch {
-    sf::Vector2u position;
-    sf::Image pixels;
 };
 
 int zipFolder(const std::filesystem::path& source, const std::filesystem::path& destination) {
@@ -315,6 +369,9 @@ public:
     sf::Color selectedColor = sf::Color::Black;
     Stroke currentStroke = Stroke(false, selectedColor, selectedThickness, 0, selectedLayer);
     bool isSorted = false;
+    bool isBucketFillSelected = false;
+    bool filling = false;
+    float bucketFillMaxColorDifference = 30.f;
     std::vector<float> strokeMask;
 
     float angle = 0;
@@ -367,8 +424,15 @@ public:
         sf::Vector2f local = getTransform().getInverse().transformPoint(mouse);
         bool inside = local.x >= 0 && local.y >= 0 && local.x < width && local.y < height;
 
+        if (!sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)) filling = false;
         if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) && inside) {
-            if (!isPainting) beginStroke(local);
+            if (isBucketFillSelected) {
+                if (!filling) {
+                    filling = true;
+                    return bucketFill_(static_cast<sf::Vector2u>(local));
+                } else return false;
+            }
+            else if (!isPainting) beginStroke(local);
             else continueStroke(local);
             return true;
         } else if (isPainting) {
@@ -376,6 +440,32 @@ public:
             return true;
         }
         return false;
+    }
+
+    bool bucketFill_(sf::Vector2u position) {
+        Layer& target = getLayer(selectedLayer);
+        sf::Image before = target.live;
+        sf::Vector2u minCorner, maxCorner;
+        if (!floodFill(target.live, position, currentStroke.color, minCorner, maxCorner, bucketFillMaxColorDifference)) return false;
+
+        sf::Vector2u size(maxCorner.x - minCorner.x + 1, maxCorner.y - minCorner.y + 1);
+        sf::IntRect area{sf::Vector2i(minCorner), sf::Vector2i(size)};
+
+        UndoPatch undo;
+        undo.position = minCorner;
+        undo.pixels.resize(size);
+        if (!undo.pixels.copy(before, {0, 0}, area))
+            std::cerr << "Failed to save undo pixels." << std::endl;
+
+        Stroke fill(false, currentStroke.color, 0, ++strokeCount, selectedLayer);
+        fill.isFill = true;
+        fill.filled.position = minCorner;
+        fill.filled.pixels.resize(size);
+        if (!fill.filled.pixels.copy(target.live, {0, 0}, area))
+            std::cerr << "Failed to save bucket fill." << std::endl;
+
+        addStroke(fill, std::move(undo));
+        return true;
     }
 
     void beginStroke(sf::Vector2f position) {
@@ -1016,9 +1106,12 @@ int main() {
         if (ImGui::ColorPicker4("Color", col)) canvas.changeColor(sf::Color(col[0] * 255, col[1] * 255, col[2] * 255, col[3] * 255));
         bool eraser = canvas.currentStroke.isEraser;
         if (ImGui::Checkbox("Eraser", &eraser)) canvas.currentStroke.isEraser = eraser;
+        ImGui::Checkbox("Bucket fill", &canvas.isBucketFillSelected);
         ImGui::SliderFloat("Smoothing", &canvas.smoothing, 0.f, 0.9f);
         ImGui::SliderFloat("Hardness", &canvas.currentStroke.hardness, 0.f, 1.f);
         ImGui::SliderFloat("Flow", &canvas.currentStroke.flow, 0.05f, 1.f);
+        ImGui::Text("Max fill color delta");
+        ImGui::SliderFloat("##", &canvas.bucketFillMaxColorDifference, 0.f, 255.f);
         int height1 = ImGui::GetWindowHeight();
         ImGui::End();
 
