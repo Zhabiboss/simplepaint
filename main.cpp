@@ -10,9 +10,11 @@
 #include <filesystem>
 #include <ctime>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 #include <sstream>
 #include <iomanip>
+#include "windows.h"
 
 #include <SFML/Graphics.hpp>
 #include <nlohmann/json.hpp>
@@ -182,8 +184,37 @@ float colorDifference(sf::Color p, sf::Color q) {
     return std::sqrt(dr * dr + dg * dg + db * db + da * da);
 }
 
+sf::Vector3u colorToVector(sf::Color color) { return sf::Vector3u(color.r, color.g, color.b); }
+
+sf::Vector3f rgbToHsv(sf::Color rgb) {
+    sf::Vector3f c = static_cast<sf::Vector3f>(colorToVector(rgb));
+    float r = c.x / 255.f;
+    float g = c.y / 255.f;
+    float b = c.z / 255.f;
+    float cmax = std::max({r, g, b}), cmin = std::min({r, g, b});
+    float d = cmax - cmin;
+
+    float v = cmax * 100;
+    float s = cmax == 0 ? 0 : 100 * d / cmax;
+    float h = 0;
+    if (d == 0) h = 0;
+    else if (cmax == r) h = 60 * std::fmod((g - b) / d, 6.f);
+    else if (cmax == g) h = 60 * ((b - r) / d + 2.f);
+    else if (cmax == b) h = 60 * ((r - g) / d + 4.f);
+
+    return sf::Vector3f(h, s, v);
+}
+
+sf::Vector3f hsvDifference(sf::Color p, sf::Color q) {
+    sf::Vector3f d = rgbToHsv(p) - rgbToHsv(q);
+    return sf::Vector3f(std::abs(d.x), std::abs(d.y), std::abs(d.z));
+}
+
+bool vectorGreaterThan(sf::Vector3f p, sf::Vector3f q) { return p.x > q.x && p.y > q.y && p.z > q.z; }
+bool vectorLesserThan(sf::Vector3f p, sf::Vector3f q) { return p.x < q.x && p.y < q.y && p.z < q.z; }
+
 bool floodFill(sf::Image& image, sf::Vector2u start, sf::Color color,
-               sf::Vector2u& minCorner, sf::Vector2u& maxCorner, float maxDifference = 30.f) {
+               sf::Vector2u& minCorner, sf::Vector2u& maxCorner, float maxDifference = 150) {
     sf::Vector2u size = image.getSize();
     if (start.x >= size.x || start.y >= size.y) return false;
     sf::Color old = image.getPixel(start);
@@ -204,7 +235,8 @@ bool floodFill(sf::Image& image, sf::Vector2u start, sf::Color color,
         sf::Color pixelColor = image.getPixel(pixel);
         if (colorDifference(pixelColor, old) > maxDifference) continue;
         if (pixelColor != color) {
-            image.setPixel(pixel, color);
+            sf::Color newColor = color;
+            image.setPixel(pixel, newColor);
             minCorner = {std::min(minCorner.x, pixel.x), std::min(minCorner.y, pixel.y)};
             maxCorner = {std::max(maxCorner.x, pixel.x), std::max(maxCorner.y, pixel.y)};
             changed = true;
@@ -277,6 +309,8 @@ struct Layer {
     sf::Image baked;
     sf::Image live;
     sf::Texture texture;
+    bool hidden = false;
+    float opacity = 1.f;
 };
 
 int zipFolder(const std::filesystem::path& source, const std::filesystem::path& destination) {
@@ -347,6 +381,131 @@ int unzipFile(const std::string& source, const std::string& destination) {
     return 0;
 }
 
+/*
+HBITMAP getClipboardBitmap() {
+    if (!OpenClipboard(nullptr)) return nullptr;
+    HBITMAP hCopy = nullptr;
+    if (IsClipboardFormatAvailable(CF_BITMAP)) {
+        HBITMAP hClipBitmap = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+        if (hClipBitmap != nullptr) {
+            hCopy = static_cast<HBITMAP>(CopyImage(hClipBitmap, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+        }
+    }
+    CloseClipboard();
+    return hCopy;
+}
+
+sf::Image bitmapToImage(HBITMAP hBitmap) {
+    sf::Image sfImage;
+    if (!hBitmap) return sfImage;
+
+    BITMAP bm;
+    if (!GetObject(hBitmap, sizeof(BITMAP), &bm)) return sfImage;
+
+    int width = bm.bmWidth;
+    int height = bm.bmHeight;
+
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width;
+    bi.bmiHeader.biHeight = -height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    std::vector<std::uint8_t> pixels(width * height * 4);
+    HDC hdc = GetDC(nullptr);
+    int lines = GetDIBits(hdc, hBitmap, 0, height, pixels.data(), &bi, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, hdc);
+
+    if (lines == 0) return sfImage;
+
+    for (size_t i = 0; i < pixels.size(); i += 4) std::swap(pixels[i], pixels[i + 2]);
+    //sfImage.create(width, height, pixels.data());
+    return sfImage;
+}
+*/
+
+void dottedLine(sf::Vector2i p1, sf::Vector2i p2, sf::RenderWindow* window,
+                float dotLength = 10, float gapLength = 10, float thickness = 1,
+                sf::Color dotColor = sf::Color(255, 255, 255), sf::Color gapColor = sf::Color(100, 100, 100)) {
+
+    float length = static_cast<sf::Vector2f>(p2 - p1).length();
+    if (length <= 0.f || dotLength <= 0.f || gapLength <= 0.f) return;
+    sf::Vector2f dir = static_cast<sf::Vector2f>(p2 - p1) / length;
+    sf::Vector2f constructed(p1);
+
+    bool isDot = true;
+    bool done = false;
+
+    sf::Vector2f normal = dir.perpendicular() * (thickness / 2.f);
+    std::vector<sf::Vertex> vertices;
+
+    while (!done) {
+        float currentLength = isDot ? dotLength : gapLength;
+        if (currentLength + (constructed - static_cast<sf::Vector2f>(p1)).length() >= length) {
+            currentLength = length - (constructed - static_cast<sf::Vector2f>(p1)).length();
+            done = true;
+        }
+        sf::Color currentColor = isDot ? dotColor : gapColor;
+        isDot = !isDot;
+        sf::Vector2f a = constructed;
+        sf::Vector2f b = constructed + dir * currentLength;
+        vertices.push_back({a + normal, currentColor});
+        vertices.push_back({b + normal, currentColor});
+        vertices.push_back({b - normal, currentColor});
+        vertices.push_back({a + normal, currentColor});
+        vertices.push_back({b - normal, currentColor});
+        vertices.push_back({a - normal, currentColor});
+        constructed = b;
+    }
+    window->draw(vertices.data(), vertices.size(), sf::PrimitiveType::Triangles);
+}
+
+class RectSelection {
+public:
+    sf::Image pixels;
+    sf::Texture texture;
+    sf::Vector2f position;
+    sf::Vector2f size_;
+    float angle;
+    sf::Vector2f scale{1.f, 1.f};
+
+    RectSelection(sf::Vector2f pos) {
+        position = pos;
+    }
+
+    void updateTexture() {
+        if (!texture.loadFromImage(pixels))
+            std::cerr << "Failed to load selection texture\n";
+        texture.setSmooth(true);
+    }
+
+    sf::Transform getTransform() const {
+        sf::Vector2f half = sf::Vector2f(size_) / 2.f;
+        sf::Transform t;
+        t.translate(sf::Vector2f(position) + half);
+        t.rotate(sf::radians(angle));
+        t.scale(scale);
+        t.translate(-half);
+        return t;
+    }
+
+    void preview(sf::RenderWindow* window, const sf::Transform& canvasTransform) const {
+        sf::Transform t = canvasTransform * getTransform();
+
+        sf::Sprite sprite(texture);
+        window->draw(sprite, t);
+
+        sf::Vector2f s(size_);
+        sf::Vector2f corners[4] = {
+            t.transformPoint({0.f, 0.f}), t.transformPoint({s.x, 0.f}),
+            t.transformPoint(s), t.transformPoint({0.f, s.y})
+        };
+        for (int i = 0; i < 4; i++) dottedLine(static_cast<sf::Vector2i>(corners[i]), static_cast<sf::Vector2i>(corners[(i + 1) % 4]), window);
+    }
+};
+
 class Canvas {
 public:
     int width, height;
@@ -354,7 +513,8 @@ public:
     sf::Color bgColor;
     std::map<int, Layer> layers;
     std::vector<int> layerOrder;
-    std::vector<float> layerOpacities;
+    //std::vector<bool> hidden;
+    //std::vector<float> layerOpacities;
     std::vector<Stroke> strokes;
     std::vector<UndoPatch> patches;
     sf::Image strokeStartImage;
@@ -371,7 +531,7 @@ public:
     bool isSorted = false;
     bool isBucketFillSelected = false;
     bool filling = false;
-    float bucketFillMaxColorDifference = 30.f;
+    float bucketFillMaxColorDifference = 150;
     std::vector<float> strokeMask;
 
     float angle = 0;
@@ -405,7 +565,8 @@ public:
             if (!it->second.texture.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
                 std::cerr << "Failed to create layer texture." << std::endl;
             layerOrder.push_back(layer);
-            layerOpacities.push_back(1);
+            //layerOpacities.push_back(1);
+            //hidden.push_back(false);
         }
         return it->second;
     }
@@ -693,9 +854,10 @@ public:
 
         for (int id : layerOrder) {
             Layer& layer = layers.at(id);
+            if (layer.hidden) continue;
             layer.texture.update(layer.live);
             sf::Sprite sprite(layer.texture);
-            sprite.setColor({255, 255, 255, static_cast<int>(255 * layerOpacities[id])});
+            sprite.setColor({255, 255, 255, static_cast<int>(255 * layer.opacity)});
             composite.draw(sprite);
         }
         composite.display();
@@ -1134,11 +1296,15 @@ int main() {
             if (ImGui::ArrowButton("down", ImGuiDir_Down)) { moveFrom = i; moveDir = -1; }
             ImGui::SameLine();
             if (ImGui::Button("X")) deleteId = id;
+            ImGui::SameLine();
+            Layer& layer = canvas.layers.at(id);
+            bool isVisible = !layer.hidden;
+            if (ImGui::Checkbox("##hidden", &isVisible)) layer.hidden = !isVisible;
             sf::Vector2f previewSize(previewWidth, previewWidth * canvas.height / canvas.width);
             ImVec2 corner = ImGui::GetCursorScreenPos();
             ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(corner.x + previewSize.x, corner.y + previewSize.y), IM_COL32(255, 255, 255, 255));
-            ImGui::Image(canvas.layers.at(id).texture, previewSize);
-            ImGui::SliderFloat("Opacity", &canvas.layerOpacities[id], 0, 1);
+            ImGui::Image(layer.texture, previewSize);
+            ImGui::SliderFloat("Opacity", &layer.opacity, 0, 1);
             ImGui::PopID();
         }
         if (moveFrom != -1) canvas.moveLayer(moveFrom, moveDir);
