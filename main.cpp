@@ -311,7 +311,42 @@ struct Layer {
     sf::Texture texture;
     bool hidden = false;
     float opacity = 1.f;
+    int blendIndex = 0;
 };
+
+struct LayerBlendMode {
+    const char* name;
+    sf::BlendMode mode;
+    float neutral;
+    bool overCopy = false;
+};
+
+sf::BlendMode layerBlend(sf::BlendMode::Factor src, sf::BlendMode::Factor dst, sf::BlendMode::Equation equation) {
+    return sf::BlendMode(src, dst, equation,
+                         sf::BlendMode::Factor::One, sf::BlendMode::Factor::OneMinusSrcAlpha, sf::BlendMode::Equation::Add);
+}
+
+const LayerBlendMode layerBlendModes[] = {
+    {"Normal",   layerBlend(sf::BlendMode::Factor::One, sf::BlendMode::Factor::OneMinusSrcAlpha, sf::BlendMode::Equation::Add), 0.f},
+    {"Add",      layerBlend(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Add), 0.f},
+    {"Subtract", layerBlend(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::ReverseSubtract), 0.f},
+    {"Multiply", layerBlend(sf::BlendMode::Factor::DstColor, sf::BlendMode::Factor::Zero, sf::BlendMode::Equation::Add), 1.f},
+    {"Screen",   layerBlend(sf::BlendMode::Factor::OneMinusDstColor, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Add), 0.f},
+    {"Darken",   sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Min,
+                               sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Max), 0.f, true},
+    {"Lighten",  sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Max,
+                               sf::BlendMode::Factor::One, sf::BlendMode::Factor::One, sf::BlendMode::Equation::Max), 0.f, true},
+};
+constexpr int layerBlendModeCount = sizeof(layerBlendModes) / sizeof(layerBlendModes[0]);
+
+const char* layerShaderSource = R"(
+uniform sampler2D layerTexture;
+uniform float neutral;
+void main() {
+    vec4 c = texture2D(layerTexture, gl_TexCoord[0].xy) * gl_Color;
+    gl_FragColor = vec4(mix(vec3(neutral), c.rgb, c.a), c.a);
+}
+)";
 
 int zipFolder(const std::filesystem::path& source, const std::filesystem::path& destination) {
     if (!std::filesystem::exists(source) || !std::filesystem::is_directory(source)) {
@@ -542,6 +577,9 @@ public:
     static constexpr size_t maxUndo = 50;
 
     sf::RenderTexture composite;
+    sf::RenderTexture blendScratch;
+    sf::Shader layerShader;
+    bool layerShaderReady = false;
 
     Canvas(int width_, int height_, sf::Color bgColor_, int x_ = 0, int y_ = 0) {
         width = width_;
@@ -554,6 +592,44 @@ public:
         saveStates.push_back({0, bgColor, layerOrder});
         if (!composite.resize({static_cast<unsigned>(width), static_cast<unsigned>(height)}))
             std::cerr << "Failed to create the canvas render texture." << std::endl;
+        if (!sf::Shader::isAvailable()) std::cerr << "Shaders are not supported, layer blend modes are disabled." << std::endl;
+        else if (!layerShader.loadFromMemory(layerShaderSource, sf::Shader::Type::Fragment))
+            std::cerr << "Failed to compile the layer shader, layer blend modes are disabled." << std::endl;
+        else {
+            layerShader.setUniform("layerTexture", sf::Shader::CurrentTexture);
+            layerShaderReady = true;
+        }
+    }
+
+    void drawLayer(Layer& layer) {
+        layer.texture.update(layer.live);
+        sf::Sprite sprite(layer.texture);
+        sprite.setColor({255, 255, 255, static_cast<std::uint8_t>(std::round(255 * std::clamp(layer.opacity, 0.f, 1.f)))});
+        if (!layerShaderReady) {
+            composite.draw(sprite);
+            return;
+        }
+        const LayerBlendMode& blend = layerBlendModes[std::clamp(layer.blendIndex, 0, layerBlendModeCount - 1)];
+        layerShader.setUniform("neutral", blend.neutral);
+        if (!blend.overCopy) {
+            sf::RenderStates states(blend.mode);
+            states.shader = &layerShader;
+            composite.draw(sprite, states);
+            return;
+        }
+
+        if (blendScratch.getSize() != composite.getSize() && !blendScratch.resize(composite.getSize())) {
+            std::cerr << "Failed to create the blend texture." << std::endl;
+            return;
+        }
+        composite.display();
+        blendScratch.clear(sf::Color::Transparent);
+        blendScratch.draw(sf::Sprite(composite.getTexture()), sf::BlendNone);
+        sf::RenderStates over(layerBlendModes[0].mode);
+        over.shader = &layerShader;
+        blendScratch.draw(sprite, over);
+        blendScratch.display();
+        composite.draw(sf::Sprite(blendScratch.getTexture()), blend.mode);
     }
 
     Layer& getLayer(int layer) {
@@ -854,11 +930,7 @@ public:
 
         for (int id : layerOrder) {
             Layer& layer = layers.at(id);
-            if (layer.hidden) continue;
-            layer.texture.update(layer.live);
-            sf::Sprite sprite(layer.texture);
-            sprite.setColor({255, 255, 255, static_cast<int>(255 * layer.opacity)});
-            composite.draw(sprite);
+            if (!layer.hidden) drawLayer(layer);
         }
         composite.display();
 
@@ -877,9 +949,7 @@ public:
 
         for (int id : layerOrder) {
             Layer& layer = layers.at(id);
-            layer.texture.update(layer.live);
-            sf::Sprite sprite(layer.texture);
-            composite.draw(sprite);
+            if (!layer.hidden) drawLayer(layer);
         }
         composite.display();
         sf::Image result = composite.getTexture().copyToImage();
@@ -893,6 +963,10 @@ public:
     int saveLayersToFile(std::string destination, std::string name) {
         if (std::filesystem::exists(destination + "/" + name)) std::filesystem::remove(destination + "/" + name);
         std::filesystem::create_directory(destination + "/" + name);
+        std::ofstream info(destination + "/" + name + "/info");
+        // bg color is not displayed on layers, so it's saved seperately
+        info << std::to_string(bgColor.r) << " " << std::to_string(bgColor.g) << " " << std::to_string(bgColor.b) << " " << std::to_string(bgColor.a) << std::endl;
+        info << std::to_string(width) << " " << std::to_string(height) << std::endl;
         for (int id : layerOrder) {
             Layer& layer = layers.at(id);
             sf::Image image = layer.live;
@@ -900,11 +974,9 @@ public:
                 std::cout << "Save error: failed to save layer with id " << std::to_string(id) << "." << std::endl;
                 return 1;
             }
+            std::string hidden = layer.hidden ? "1" : "0";
+            info << std::to_string(id) << " " << std::to_string(layer.opacity) << " " << hidden << " " << std::to_string(layer.blendIndex) << std::endl;
         }
-        std::ofstream info(destination + "/" + name + "/info");
-        // bg color is not displayed on layers, so it's saved seperately
-        info << std::to_string(bgColor.r) << " " << std::to_string(bgColor.g) << " " << std::to_string(bgColor.b) << " " << std::to_string(bgColor.a) << std::endl;
-        info << std::to_string(width) << " " << std::to_string(height);
         info.close();
 
         if (int e = zipFolder(destination + "/" + name, destination + "/" + name + ".spt"); e != 0) return e; // not gonna handle that here
@@ -950,6 +1022,19 @@ public:
         }
         width = size_[0];
         height = size_[1];
+        std::vector<std::vector<float>> data;
+        while (line != "") {
+            std::getline(info, line);
+            std::istringstream stringStream__(line);
+            std::string word__;
+            std::vector<float> data_;
+            while (std::getline(stringStream__, word__, ' ')) data_.push_back(std::stof(word__));
+            if (data_.size() < 4 && data_.size() != 0) {
+                std::cout << "Load error: invalid layer data defined in info file of source " << name << std::endl;
+                return 4;
+            }
+            if (data_.size() != 0) data.push_back(data_);
+        }
         info.close();
 
         layers.clear();
@@ -981,10 +1066,13 @@ public:
             image.loadFromFile(layerImage.second);
             layers[layerImage.first].baked = image;
             layers[layerImage.first].live = image;
+            layers[layerImage.first].opacity = data[layerImage.first][1];
+            layers[layerImage.first].hidden = data[layerImage.first][2] == 1.0 ? true : false;
+            layers[layerImage.first].blendIndex = static_cast<int>(data[layerImage.first][3]);
         }
         try { std::filesystem::remove_all(source + "/" + name + "_loaded"); }
         catch (const std::filesystem::filesystem_error& e) {
-            std::cout << "Filesystem error: " << e.what() << std::endl; // not returning, probably not a fatal error
+            std::cout << "Filesystem error: " << e.what() << std::endl; // not returning, probably not a fatal error, right?
         }
 
         saveStates.push_back({0, bgColor, layerOrder});
@@ -1062,6 +1150,11 @@ int main() {
 
     sf::Color appBgColor = sf::Color(12, 4, 15);
     sf::BlendMode invertBlend(sf::BlendMode::Factor::OneMinusDstColor, sf::BlendMode::Factor::OneMinusSrcColor, sf::BlendMode::Equation::Add);
+
+    bool blendModeWindowOpened = false;
+    int blendModeWindowPosY = 0;
+    bool isBlendSelected = false;
+    int selectedBlendLayerId = 0;
 
     const auto lockedFlag = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize;
 
@@ -1305,6 +1398,14 @@ int main() {
             ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(corner.x + previewSize.x, corner.y + previewSize.y), IM_COL32(255, 255, 255, 255));
             ImGui::Image(layer.texture, previewSize);
             ImGui::SliderFloat("Opacity", &layer.opacity, 0, 1);
+            if (ImGui::BeginCombo("Blend", layerBlendModes[layer.blendIndex].name)) {
+                for (int n = 0; n < layerBlendModeCount; n++) {
+                    bool isCurrent = layer.blendIndex == n;
+                    if (ImGui::Selectable(layerBlendModes[n].name, isCurrent)) layer.blendIndex = n;
+                    if (isCurrent) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
             ImGui::PopID();
         }
         if (moveFrom != -1) canvas.moveLayer(moveFrom, moveDir);
